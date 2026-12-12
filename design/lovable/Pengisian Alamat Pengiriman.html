@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=393" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://assets.lovable.dev/chat-visuals/photos/ data:; form-action 'none'; base-uri 'none'" />
+<title>Pengisian Alamat Pengiriman</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<script type="application/json" id="lovable-screen">{"screen_id":"alamat-pengiriman-farda","screen_name":"Pengisian Alamat Pengiriman","version":1,"target_device":"mobile","fidelity":"detailed","width":393,"height":764,"summary":"Mobile shipping-address form built on the kit: an in-content top bar with back and title, a two-step indicator, a soft-blue account box, rounded-pill inputs with bold labels, a checked save option, and a floating white summary dock with the total and the primary button.","html":"","design_id":"toko-farda","direction_id":"kelontong-modern","direction_name":"Kelontong Modern Farda","kit_version":102,"tab_ids":["beranda","katalog","keranjang","akun"]}</script>
+<style>html, body { margin: 0; padding: 0 } body { width: 393px; min-height: 764px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--kit-brand:#2563EB;--kit-accent:#F59E0B;--kit-ground:#F5F7FB;--kit-radius:20px;--kit-font:'Plus Jakarta Sans',sans-serif}body{background:var(--kit-ground);font-family:var(--kit-font)}
+kit-part{display:contents}
+:root{--kit-dock-bottom:0px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-brand:#2563EB;--color-brand-soft:#EAF1FE;--color-accent:#F59E0B;--color-ink:#0F1B33;--color-mute:#64708A;--color-line:#E3E8F1;--color-ground:#F5F7FB;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="min-h-screen bg-ground text-ink pb-[calc(var(--kit-dock-bottom)+120px)]">
+<div class="flex items-center gap-2 px-4 h-14">
+<span class="flex items-center gap-1 text-[14px] font-bold text-brand min-h-11"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"></path></svg>Kembali</span>
+<h1 class="flex-1 text-center pr-16 text-[17px] font-extrabold">Alamat Pengiriman</h1>
+</div>
+<div class="px-4 flex items-center gap-2 text-[13px] font-bold">
+<span class="flex items-center gap-2 text-brand"><span class="w-6 h-6 rounded-full bg-brand text-white grid place-items-center text-[12px]">1</span>Alamat Pengiriman</span>
+<span class="flex-1 h-px bg-line"></span>
+<span class="flex items-center gap-2 text-mute"><span class="w-6 h-6 rounded-full border border-line bg-white grid place-items-center text-[12px]">2</span>Pembayaran</span>
+</div>
+<div class="mx-4 mt-5 flex items-center gap-3 bg-brand-soft rounded-[20px] p-3">
+<div data-kit="avatar" class="w-10 h-10 rounded-[14px] bg-brand grid place-items-center text-white font-extrabold text-[15px]" data-kit-tag=""><!--kit-slot-->BS<!--/kit-slot--></div>
+<div class="flex-1 min-w-0"><div class="text-[12px] text-mute">Masuk sebagai</div><div class="text-[14px] font-bold truncate">Budi Santoso <span class="font-medium text-mute">(0812-3456-7890)</span></div></div>
+<span class="h-9 px-4 grid place-items-center rounded-full bg-white text-brand text-[13px] font-bold border border-line">Ganti</span>
+</div>
+<div class="mx-4 mt-4 bg-white border border-line rounded-[20px] p-4 flex flex-col gap-4">
+<div><div class="text-[13px] font-bold mb-1.5">Nama Penerima</div><div class="flex items-center h-12 bg-white border border-line rounded-full px-5 text-[14px] text-ink">Budi Santoso</div></div>
+<div><div class="text-[13px] font-bold mb-1.5">Nomor Telepon / WhatsApp Penerima</div><div class="flex items-center h-12 bg-white border border-line rounded-full px-5 text-[14px] text-ink">0812-3456-7890</div></div>
+<div><div class="text-[13px] font-bold mb-1.5">Kecamatan / Kota</div><div class="flex items-center gap-2 h-12 bg-white border border-line rounded-full pl-5 pr-4 text-[14px] text-ink"><span class="flex-1 truncate">Kecamatan Sukmajaya, Kota Depok, Jawa Barat</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64708A" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+<div><div class="text-[13px] font-bold mb-1.5">Alamat Lengkap &amp; Patokan Rumah</div><div class="h-28 bg-white border border-brand rounded-[20px] px-5 py-3.5 text-[14px] leading-5 text-mute ring-4 ring-brand/10">Nama jalan, nomor rumah, RT/RW, warna pagar, atau patokan terdekat...</div></div>
+<div><div class="text-[13px] font-bold mb-1.5">Catatan Tambahan untuk Kurir <span class="font-medium text-mute">(Opsional)</span></div><div data-kit="input" class="flex items-center h-12 bg-white border border-line rounded-full px-5 text-[14px] text-mute" data-kit-tag=""><!--kit-slot-->Contoh: Titipkan di pos satpam atau teras rumah<!--/kit-slot--></div></div>
+<div class="flex items-center gap-3 min-h-11">
+<span class="w-6 h-6 rounded-[8px] bg-brand grid place-items-center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>
+<span class="text-[14px] font-semibold">Simpan alamat ini untuk pesanan selanjutnya</span>
+</div>
+</div>
+</div>
+<div class="sticky bottom-[calc(var(--kit-dock-bottom)+16px)] mx-4 -mt-[104px] bg-white border border-line rounded-[20px] p-3 pl-4 flex items-center gap-3 shadow-[0_8px_24px_-8px_#0F1B3333]">
+<div class="flex-1"><div class="text-[12px] text-mute">Total Pesanan</div><div class="text-[18px] font-extrabold text-brand">Rp176.000</div></div>
+<span data-kit="button-primary" class="inline-flex items-center justify-center h-11 px-5 rounded-full bg-brand text-white text-[14px] font-bold" data-kit-tag=""><!--kit-slot-->Lanjut ke Pembayaran<!--/kit-slot--></span>
+</div></main><!--/kit-content-->
+</div>
+</body>
+</html>

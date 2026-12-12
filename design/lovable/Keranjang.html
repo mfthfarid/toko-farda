@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=393" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://assets.lovable.dev/chat-visuals/photos/ data:; form-action 'none'; base-uri 'none'" />
+<title>Keranjang Belanja &amp; Estimasi Ongkir</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<script type="application/json" id="lovable-screen">{"screen_id":"keranjang-farda-mobile","screen_name":"Keranjang Belanja \u0026 Estimasi Ongkir","version":1,"target_device":"mobile","fidelity":"detailed","width":393,"height":764,"summary":"Keranjang ditata sebagai satu kolom kartu putih di atas ground kit: daftar 4 barang dengan thumbnail berlabel dan kontrol kuantitas pill brand-soft, kartu ongkir dengan opsi radio (Kurir Toko terpilih bercincin brand), ringkasan biaya dengan pembatas tebal dan total biru, lalu tombol pembayaran yang mengambang di atas bottom bar. Catatan login dihilangkan karena badge \"Cek Tanpa Login\" sudah menyampaikannya, dan badge memakai warna amber kit karena hijau tidak ada di token.","html":"","design_id":"toko-farda","direction_id":"kelontong-modern","direction_name":"Kelontong Modern Farda","kit_version":102,"tab_ids":["beranda","katalog","keranjang","akun"],"active_tab":"keranjang"}</script>
+<style>html, body { margin: 0; padding: 0 } body { width: 393px; min-height: 764px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--kit-brand:#2563EB;--kit-accent:#F59E0B;--kit-ground:#F5F7FB;--kit-radius:20px;--kit-font:'Plus Jakarta Sans',sans-serif}body{background:var(--kit-ground);font-family:var(--kit-font)}
+kit-part{display:contents}
+:root{--kit-dock-bottom:88px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-brand:#2563EB;--color-brand-soft:#EAF1FE;--color-accent:#F59E0B;--color-ink:#0F1B33;--color-mute:#64708A;--color-line:#E3E8F1;--color-ground:#F5F7FB;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="bg-ground min-h-screen px-4 pt-5 pb-[calc(var(--kit-dock-bottom)+96px)] text-ink">
+<div class="flex items-center justify-between mb-4"><h1 class="text-[22px] font-extrabold">Keranjang Saya <span class="text-mute font-semibold text-[15px]">(4 Barang)</span></h1><span class="text-[13px] font-bold text-brand">Hapus Semua</span></div>
+
+<div class="bg-white border border-line rounded-[20px] divide-y divide-line">
+<div class="flex gap-3 p-3"><div class="w-16 h-16 shrink-0 rounded-[14px] bg-brand-soft grid place-items-center text-[9px] font-medium uppercase tracking-[0.15em] text-brand/50">Image</div><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><div class="text-[14px] font-bold leading-5">Beras Setra Ramos Super</div><svg class="w-4 h-4 shrink-0 text-mute mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></div><div class="text-[12px] text-mute">Varian: 5 kg</div><div class="flex justify-between items-center mt-1.5"><span class="text-[15px] font-extrabold text-brand">Rp68.500</span><div class="flex items-center bg-brand-soft rounded-full"><span class="w-8 h-8 grid place-items-center text-brand font-bold">−</span><span class="w-5 text-center text-[13px] font-bold">1</span><span class="w-8 h-8 grid place-items-center bg-brand text-white rounded-full font-bold">+</span></div></div></div></div>
+<div class="flex gap-3 p-3"><div class="w-16 h-16 shrink-0 rounded-[14px] bg-brand-soft grid place-items-center text-[9px] font-medium uppercase tracking-[0.15em] text-brand/50">Image</div><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><div class="text-[14px] font-bold leading-5">Telur Ayam Negeri Segar</div><svg class="w-4 h-4 shrink-0 text-mute mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></div><div class="text-[12px] text-mute">Varian: 1 kg</div><div class="flex justify-between items-center mt-1.5"><span class="text-[15px] font-extrabold text-brand">Rp28.000</span><div class="flex items-center bg-brand-soft rounded-full"><span class="w-8 h-8 grid place-items-center text-brand font-bold">−</span><span class="w-5 text-center text-[13px] font-bold">1</span><span class="w-8 h-8 grid place-items-center bg-brand text-white rounded-full font-bold">+</span></div></div></div></div>
+<div class="flex gap-3 p-3"><div class="w-16 h-16 shrink-0 rounded-[14px] bg-brand-soft grid place-items-center text-[9px] font-medium uppercase tracking-[0.15em] text-brand/50">Image</div><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><div class="text-[14px] font-bold leading-5">Minyak Goreng Sawit 2L Pouch</div><svg class="w-4 h-4 shrink-0 text-mute mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></div><div class="text-[12px] text-mute">Rp34.000 × 2</div><div class="flex justify-between items-center mt-1.5"><span class="text-[15px] font-extrabold text-brand">Rp68.000</span><div class="flex items-center bg-brand-soft rounded-full"><span class="w-8 h-8 grid place-items-center text-brand font-bold">−</span><span class="w-5 text-center text-[13px] font-bold">2</span><span class="w-8 h-8 grid place-items-center bg-brand text-white rounded-full font-bold">+</span></div></div></div></div>
+<div class="flex gap-3 p-3"><div class="w-16 h-16 shrink-0 rounded-[14px] bg-brand-soft grid place-items-center text-[9px] font-medium uppercase tracking-[0.15em] text-brand/50">Image</div><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><div class="text-[14px] font-bold leading-5">Garam Dapur Beryodium 250g</div><svg class="w-4 h-4 shrink-0 text-mute mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></div><div class="flex justify-between items-center mt-3.5"><span class="text-[15px] font-extrabold text-brand">Rp3.500</span><div class="flex items-center bg-brand-soft rounded-full"><span class="w-8 h-8 grid place-items-center text-brand font-bold">−</span><span class="w-5 text-center text-[13px] font-bold">1</span><span class="w-8 h-8 grid place-items-center bg-brand text-white rounded-full font-bold">+</span></div></div></div></div>
+</div>
+
+<div class="bg-white border border-line rounded-[20px] p-4 mt-4">
+<div class="flex items-center justify-between mb-3"><h3 class="text-[16px] font-extrabold">Perkiraan Ongkos Kirim</h3><span data-kit="badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-accent/15 rounded-full px-2 py-0.5" data-kit-tag=""><span class="w-1.5 h-1.5 rounded-full bg-accent"></span><!--kit-slot-->Cek Tanpa Login<!--/kit-slot--></span></div>
+<div class="flex items-center gap-2 h-12 border border-line rounded-full px-4 text-[14px] font-semibold"><svg class="w-4 h-4 text-brand" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg><span class="flex-1">Kecamatan Sukmajaya, Depok</span><span class="text-mute">⌄</span></div>
+<div class="mt-3 flex flex-col gap-2">
+<div class="flex items-center gap-3 rounded-[16px] border-2 border-brand bg-brand-soft px-4 py-3"><span class="w-5 h-5 rounded-full border-[6px] border-brand bg-white"></span><div class="flex-1"><div class="text-[14px] font-bold">Kurir Toko</div><div class="text-[12px] text-mute">Sameday 2–3 jam</div></div><span class="text-[14px] font-extrabold text-brand">Rp8.000</span></div>
+<div class="flex items-center gap-3 rounded-[16px] border border-line px-4 py-3"><span class="w-5 h-5 rounded-full border-2 border-line"></span><div class="flex-1"><div class="text-[14px] font-bold">Kurir Instan</div><div class="text-[12px] text-mute">Kilat 1 jam</div></div><span class="text-[14px] font-extrabold">Rp15.000</span></div>
+</div></div>
+
+<div class="bg-white border border-line rounded-[20px] p-4 mt-4 text-[14px]">
+<h3 class="text-[16px] font-extrabold mb-3">Rincian Biaya</h3>
+<div class="flex justify-between py-1"><span class="text-mute">Subtotal Produk (4 barang)</span><span class="font-semibold">Rp168.000</span></div>
+<div class="flex justify-between py-1"><span class="text-mute">Estimasi Ongkir (Kurir Toko)</span><span class="font-semibold">Rp8.000</span></div>
+<div class="flex justify-between py-1"><span class="text-mute">Biaya Layanan</span><span class="font-semibold">Rp1.000</span></div>
+<div class="h-[3px] bg-ink rounded-full my-3"></div>
+<div class="flex justify-between items-end"><span class="font-bold">Total Estimasi</span><span class="text-[22px] font-extrabold text-brand">Rp177.000</span></div>
+</div>
+
+<div class="sticky bottom-[calc(var(--kit-dock-bottom)+16px)] mt-5"><div class="h-14 rounded-full bg-brand text-white text-[15px] font-bold flex items-center justify-center shadow-lg shadow-brand/30">Lanjut ke Pembayaran (Rp177.000)</div></div>
+</div></main><!--/kit-content-->
+<div data-kit-shell-part="tabs" class="sticky bottom-0 z-20 shrink-0"><nav data-kit-shell-part="tabs" class="sticky bottom-0 mt-auto px-4 pb-5">
+<div class="bg-white border border-line rounded-full shadow-lg shadow-ink/10 flex p-1.5 text-[11px] font-semibold text-mute">
+<span data-tab="beranda" class="flex-1 flex flex-col items-center py-1.5 rounded-full data-[active]:bg-brand-soft data-[active]:text-brand"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></svg>Beranda</span>
+<span data-tab="katalog" class="flex-1 flex flex-col items-center py-1.5 rounded-full data-[active]:bg-brand-soft data-[active]:text-brand"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"></rect><rect x="13" y="4" width="7" height="7" rx="2"></rect><rect x="4" y="13" width="7" height="7" rx="2"></rect><rect x="13" y="13" width="7" height="7" rx="2"></rect></svg>Katalog</span>
+<span data-tab="keranjang" data-active class="flex-1 flex flex-col items-center py-1.5 rounded-full data-[active]:bg-brand-soft data-[active]:text-brand"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11l2-8H6.5"></path><circle cx="9" cy="19.5" r="1.4"></circle><circle cx="17" cy="19.5" r="1.4"></circle></svg>Keranjang</span>
+<span data-tab="akun" class="flex-1 flex flex-col items-center py-1.5 rounded-full data-[active]:bg-brand-soft data-[active]:text-brand"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"></path></svg>Akun</span>
+</div>
+</nav></div>
+</div>
+</body>
+</html>
