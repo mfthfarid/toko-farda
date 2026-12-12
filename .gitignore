@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+backend_api/vendor/
+
+# Build outputs
+dist/
+build/
+web_app/dist/
+backend_api/bin/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+
+# CodeGraph index
+.codegraph/
+
+# Misc
+*.local
