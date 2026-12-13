@@ -36,8 +36,10 @@ Aturan kerja untuk agen (berlaku di semua fase):
 - **Jangan mengarang** data bisnis: harga, stok, ongkir, metode bayar, alamat toko, jam buka, testimoni, promo, logo, foto. Data yang belum ada tampil sebagai state kosong atau berlabel "Data Contoh" (hanya di mode pengembangan).
 - Jika menemui hal yang belum diputuskan (bagian 12), **berhenti dan tanyakan**, jangan memilih sendiri.
 - Skill agen (Impeccable, Modern Web Guidance, dan lainnya) hanyalah pembantu. Jika sarannya bertentangan dengan `PRODUCT.md` atau dokumen ini, ikuti dokumen. Lihat "Skill per fase" di bagian 13.
+- **Jangan menyentuh database utama/produksi.** Berkas migrasi boleh dibuat dan dijalankan hanya pada database lokal/pengembangan. Jangan membaca atau memakai kredensial produksi; minta pengguna mengonfirmasi bahwa targetnya database lokal sebelum menjalankan migrasi atau seed, dan jangan menampilkan isi `.env` di jawaban.
 - Keamanan mengikuti **bagian 10**. Otorisasi yang sebenarnya ada di `backend_api`; guard rute di web hanya kenyamanan pengguna. Perubahan di `backend_api` perlu persetujuan saya karena `mobile_app` memakai backend yang sama.
-- Sebelum menyatakan selesai: jalankan `lint`, `typecheck`, dan `build`; periksa tampilan di lebar **360px** dan **1280px** tanpa horizontal overflow.
+- Sebelum menyatakan selesai: jalankan `lint`, `typecheck`, `test`, dan `build`. **Jangan memakai browser dan jangan terhubung ke Chrome pengguna.** Pengujian tampilan dilakukan pemilik toko (bagian 9.1); sertakan daftar periksa manual khusus fase di laporan.
+- Akses minimum: bekerja hanya di dalam folder proyek; jangan meminta kredensial, akses akun, atau izin tambahan.
 - **Jangan menjalankan perintah git yang mengubah repo atau terhubung ke remote**: commit, push, pull, fetch, checkout, branch, merge, rebase, reset, stash, dan sejenisnya. Pengguna mengelola git secara manual. Perintah baca-saja seperti `git status` dan `git diff` boleh.
 - Setelah fase selesai, laporkan ringkasan perubahan dan daftar berkas yang diubah agar pengguna dapat meninjau dan melakukan commit sendiri.
 
@@ -60,7 +62,8 @@ Desain Lovable disetujui sebagai dasar, dengan perubahan berikut. **Perubahan in
 | Badge "Pelanggan Setia" | **Dihapus** dari halaman akun. |
 | Login Google | **Tidak ada di versi awal** (belum diputuskan). Jangan render tombolnya. |
 | Opsi pengambilan | Tambah **"Ambil di Toko"** (ongkir Rp0, alamat tidak wajib) berdampingan dengan "Antar ke Rumah" di keranjang dan checkout. Sesuai `PRODUCT.md`. |
-| Metode pembayaran | Tiga opsi sementara: **Bayar di Toko** (hanya untuk Ambil di Toko), **COD** (hanya untuk Antar ke Rumah), dan **QRIS** (untuk keduanya). Kartu **Transfer Bank** (BCA, Mandiri, BRI, BNI) di desain Lovable **dihapus**. Ketersediaan tiap metode dirender dari konfigurasi/API. |
+| Metode pembayaran | Tiga opsi sementara: **Bayar di Toko** (hanya untuk Ambil di Toko), **COD** (hanya untuk Antar ke Rumah), dan **QRIS** (untuk keduanya). QRIS pada rilis awal berupa **QRIS statis dengan konfirmasi manual oleh admin**; payment gateway menyusul di pembaruan berikutnya. Kartu **Transfer Bank** (BCA, Mandiri, BRI, BNI) di desain Lovable **dihapus**. Ketersediaan tiap metode dirender dari konfigurasi/API. |
+| Pemilih wilayah | Dropdown tunggal "Kecamatan / Kota" di desain Lovable diganti `WilayahSelect` empat tingkat (provinsi, kota/kabupaten, kecamatan, desa/kelurahan), baik di estimasi ongkir maupun form alamat (bagian 7). |
 | Istilah | Gunakan "Ambil di Toko", "Antar ke Rumah". Hindari kata Inggris seperti "Sameday". |
 | Hitungan "barang" | "N barang" = jumlah **baris produk** di keranjang (bukan total kuantitas). Terapkan sama di semua layar. |
 | Badge stok | Di kartu produk hanya tampil bila **menipis** (aksen amber) atau **habis** (abu-abu, tombol nonaktif). Stok normal tidak diberi badge. Di halaman detail, tampilkan teks stok per satuan. |
@@ -179,6 +182,8 @@ Tab segmented "Masuk | Daftar Akun Baru" sudah ada di desain. Isi tab Daftar: Na
 
 Satu kolom: ikon centang, "Pesanan Berhasil Dibuat", nomor pesanan, ringkasan singkat (metode antar/ambil, total), tombol utama "Lihat Pesanan" dan tombol sekunder "Lanjut Belanja". Jangan menjanjikan estimasi waktu atau tindakan yang tidak ditentukan backend.
 
+Untuk pesanan **QRIS**: tampilkan gambar QR dari pengaturan toko, nominal persis (dengan tombol salin), nomor pesanan, petunjuk singkat, dan tombol "Saya Sudah Bayar" yang menandai pesanan menunggu konfirmasi admin. Halaman ini dapat dibuka lagi dari detail pesanan selama pembayaran belum dikonfirmasi. Tanpa unggah bukti pembayaran pada rilis awal (pembeli dapat mengirim bukti lewat WhatsApp toko).
+
 ### 4.4 Riwayat dan detail pesanan
 
 - Daftar: kartu per pesanan (nomor, tanggal, status sebagai `Badge`, total, jumlah barang). Status dan labelnya diambil dari backend; jangan menetapkan daftar status sendiri.
@@ -253,6 +258,7 @@ Letakkan di `src/components/ui/` (generik) dan `src/components/` (khusus toko). 
 | `StepIndicator` | Dua langkah: Alamat Pengiriman › Pembayaran. |
 | `EmptyState`, `Skeleton`, `Toast`, `ErrorState`, `ErrorPage` | Sederhana, satu gaya. `ErrorPage` dipakai untuk halaman galat penuh (4.6). |
 | `Pagination` | Pagination bernomor gaya geser (4.7). |
+| `WilayahSelect` | Empat combobox berjenjang (provinsi, kota/kabupaten, kecamatan, desa/kelurahan) yang dapat dicari dengan mengetik; memuat per tingkat dari API; dipakai di estimasi ongkir dan form alamat (bagian 7). |
 
 ---
 
@@ -288,34 +294,40 @@ Aturan:
 4. **Format rupiah**: `formatRupiah(28000)` harus menghasilkan `Rp28.000` (tanpa spasi, tanpa desimal), sesuai desain. Gunakan `Intl.NumberFormat('id-ID', …)` lalu rapikan spasinya, atau buat util sendiri; tulis uji unit.
 5. **Autentikasi**: menjelajah, keranjang, dan estimasi ongkir tanpa login. Rute `/checkout/*` dan `/akun/*` dilindungi; pengguna belum login diarahkan ke `/masuk?lanjut=<tujuan>` dan kembali setelah berhasil. Keranjang tetap utuh setelah login. Ikuti mekanisme auth yang sudah ada di `backend_api`; jika memungkinkan gunakan cookie `httpOnly` dan hindari menyimpan token di localStorage. Detail keamanan di bagian 10.
 6. **Metode pengambilan**: `'antar' | 'ambil'`. `'ambil'` → ongkir 0, langkah alamat dilewati.
-7. **Metode pembayaran** (sementara: Bayar di Toko, COD, QRIS) dirender dari data API/konfigurasi, bukan ditulis tetap di kode, agar mudah menambah atau menonaktifkan metode. Aturan ketersediaan: Bayar di Toko hanya untuk `'ambil'`, COD hanya untuk `'antar'`, QRIS untuk keduanya. Cara kerja QRIS (QRIS statis dengan verifikasi manual, atau lewat payment gateway) **belum diputuskan**: jangan mengasumsikan penyedia tertentu. Status pembayaran mengikuti backend.
+7. **Metode pembayaran** (sementara: Bayar di Toko, COD, QRIS) dirender dari data API/konfigurasi, bukan ditulis tetap di kode, agar mudah menambah atau menonaktifkan metode. Aturan ketersediaan: Bayar di Toko hanya untuk `'ambil'`, COD hanya untuk `'antar'`, QRIS untuk keduanya. QRIS pada rilis awal adalah **QRIS statis dengan konfirmasi manual oleh admin** (gambar QR diunggah admin di pengaturan toko dan ditampilkan di web). Payment gateway menyusul di pembaruan berikutnya, jadi **jangan membangun integrasi gateway sekarang**. Status pembayaran mengikuti backend.
 8. **Cloudinary**: buat helper `cldUrl(url, { w })` yang menyisipkan `f_auto,q_auto,c_fill,w_<lebar>`; gunakan `srcset`/`sizes`, atribut `width`/`height` atau `aspect-ratio` agar tidak ada layout shift, dan `loading="lazy"` kecuali gambar di atas lipatan.
 
 ---
 
 ## 7. Estimasi ongkir
 
-Aturan ongkir **diatur admin lewat `mobile_app`**, disimpan dan dihitung oleh `backend_api`. Web hanya mengirim lokasi pembeli dan isi keranjang, lalu menampilkan hasilnya. **Jangan menanam tarif, batas jarak, atau daftar wilayah di kode web.**
+Aturan ongkir **diatur admin lewat `mobile_app`**, disimpan dan dihitung oleh `backend_api`. Web hanya mengirim wilayah pembeli dan isi keranjang, lalu menampilkan hasilnya. **Jangan menanam tarif atau daftar wilayah di kode web.**
 
-Gambaran aturan dari pemilik toko (angka pastinya diatur admin):
+Keputusan:
 
-- Dalam kota: bervariasi menurut jarak, misalnya di bawah sekian km gratis dan di antara sekian dan sekian km tarif tertentu.
-- Luar kota: bisa dilayani; cara menghitungnya belum diputuskan.
-- Ambil di Toko: selalu Rp0.
+- Pembeli menentukan lokasi dengan **dropdown berjenjang**: provinsi, kota/kabupaten, kecamatan, lalu desa/kelurahan. Berlaku untuk dalam kota maupun luar kota, **tanpa login**.
+- Setiap dropdown dapat dicari dengan mengetik (combobox), karena jumlah desa sangat besar. Dropdown berikutnya aktif setelah yang sebelumnya dipilih.
+- Pilihan terakhir (hanya id wilayah) disimpan di perangkat dan dipakai ulang di form alamat checkout agar pembeli tidak mengisi dua kali.
+- Desa/kelurahan wajib dipilih **hanya bila** aturan ongkir di kecamatan itu berbeda per desa (backend memberi tahu lewat respons). Selain itu boleh dilewati.
+- Daftar wilayah **tidak** dimasukkan ke bundle web (ukurannya besar). Backend menyajikannya lewat endpoint berjenjang, dan web memuat per tingkat saat dibutuhkan.
+- Ambil di Toko selalu Rp0.
 
-Karena ongkir berbasis jarak, web perlu cara mengetahui lokasi pembeli **sebelum login**. Cara pastinya belum diputuskan (bagian 12). Bangun `ShippingEstimator` dengan masukan yang dapat diganti:
+Model aturan (dibangun di B5, dikelola admin): satu aturan terikat pada satu wilayah di tingkat provinsi, kota/kabupaten, kecamatan, atau desa; **aturan paling spesifik yang menang**; isinya tarif, tanda gratis, dan keterangan. Contoh: kecamatan terdekat gratis, kecamatan lain dalam kota bertarif berbeda, luar kota bertarif tetap per kota/kabupaten. Wilayah tanpa aturan berarti belum terjangkau. Karena berbasis wilayah, bukan jarak kilometer terhitung, "gratis di bawah sekian km" diwujudkan dengan admin menandai wilayah terdekat sebagai gratis.
 
 ```ts
-type LokasiPembeli =
-  | { jenis: 'wilayah'; wilayahId: string }        // pilih kecamatan/kelurahan
-  | { jenis: 'titik'; lat: number; lng: number };  // titik lokasi (GPS/peta)
+interface LokasiPembeli {
+  provinsiId: string;
+  kabKotaId: string;
+  kecamatanId: string;
+  desaId?: string;       // wajib hanya bila backend meminta
+}
 
 interface OpsiPengiriman {
   id: string;
   nama: string;          // "Antar ke Rumah", "Ambil di Toko", ...
   biaya: Rupiah;         // 0 jika gratis
   gratis?: boolean;
-  keterangan?: string;   // dari backend, mis. alasan gratis atau dasar tarif
+  keterangan?: string;   // dari backend
   estimasi?: string;
 }
 // estimasiOngkir(lokasi, lines) -> Promise<OpsiPengiriman[]>
@@ -325,9 +337,8 @@ Aturan implementasi:
 
 - Label, keterangan, dan angka **semuanya dari backend**. Tampilkan "Gratis" bila `biaya === 0`.
 - Estimasi tidak membutuhkan login. Ongkir final dihitung ulang backend saat pesanan dibuat; bila berbeda dari estimasi, tampilkan perubahannya sebelum konfirmasi.
-- Lokasi di luar jangkauan: tampilkan pesan dari backend (mis. "Alamat ini belum terjangkau pengiriman"), jangan berpura-pura menghitung, dan tetap tawarkan Ambil di Toko.
-- Selama endpoint belum ada: tampilkan "Estimasi ongkir belum tersedia" (bukan angka karangan). Angka contoh hanya di mode pengembangan dengan `Badge` "Data Contoh".
-- Daftar wilayah (bila dipakai) diambil dari API, tidak ditanam di kode.
+- Wilayah yang belum terjangkau: tampilkan pesan dari backend (mis. "Alamat ini belum terjangkau pengiriman"), jangan berpura-pura menghitung, dan tetap tawarkan Ambil di Toko.
+- Selama endpoint belum ada: tampilkan "Estimasi ongkir belum tersedia". Angka contoh hanya di mode pengembangan dengan `Badge` "Data Contoh".
 
 ---
 
@@ -394,6 +405,17 @@ Jika kelak ada kebutuhan yang tidak bisa dipenuhi CSS, tambahkan library secara 
 - Hormati `prefers-reduced-motion`. Animasi minimal (transisi singkat, tanpa efek berlebihan).
 - Semua teks antarmuka berbahasa Indonesia, termasuk placeholder, galat, dan notifikasi.
 
+### 9.1 Pengujian manual (dilakukan pemilik toko)
+
+Agen tidak memakai browser. Pengujian tampilan dilakukan pemilik toko di Chrome:
+
+- Jalankan `npm run preview` (build produksi) atau `npm run dev` di `web_app/`, lalu buka alamat yang tampil (mis. `http://localhost:4173`).
+- DevTools (F12) mode perangkat pada 360px (HP kecil), 390px, 768px (tablet), 1280px, dan 1920px. Periksa: tidak ada scroll horizontal, teks tidak terpotong, tombol mudah ditekan, dan bar bawah tidak menutupi konten.
+- Lighthouse (tab Lighthouse di DevTools): mode Mobile, kategori Performance, Accessibility, dan Best Practices. Jalankan di jendela Incognito tanpa ekstensi agar hasilnya bersih, lalu bandingkan dengan anggaran di 8.1.
+- Tab Network dengan throttling "Slow 4G" dan tab Performance dengan CPU throttling 4x untuk meniru HP murah. Pastikan tidak ada permintaan ke domain lain (mis. `fonts.googleapis.com`).
+- HP asli: jalankan `npm run dev -- --host`, buka alamat jaringan lokal yang muncul (mis. `http://192.168.x.x:5173`) dari HP di Wi-Fi yang sama, lalu hentikan server setelah selesai.
+- Di akhir tiap fase, agen menyertakan daftar periksa khusus fase itu.
+
 ---
 
 ## 10. Keamanan
@@ -419,7 +441,7 @@ Prinsip utama: **guard rute di React hanya kenyamanan, bukan keamanan.** Siapa p
 ### 10.3 Autentikasi dan sesi
 
 - Kata sandi di-hash dengan bcrypt atau argon2 di backend. Batasi percobaan masuk (per IP dan per akun) dan gunakan pesan galat netral ("Nomor/email atau kata sandi salah").
-- Penyimpanan sesi: sajikan web dan API dari **domain yang sama** (Nginx meneruskan `/api` ke Go). Dengan begitu bisa memakai cookie `HttpOnly; Secure; SameSite=Lax` (tidak terbaca JavaScript) plus perlindungan CSRF untuk request yang mengubah data, dan tidak perlu CORS lintas domain. Jika memakai Bearer token, simpan di memori (bukan localStorage). Keputusan final mengikuti backend; konfirmasi di Fase 0.
+- Penyimpanan sesi: sajikan web dan API dari **domain yang sama** (Nginx meneruskan `/api` ke Go). Dengan begitu bisa memakai cookie `HttpOnly; Secure; SameSite=Lax` (tidak terbaca JavaScript) plus perlindungan CSRF untuk request yang mengubah data, dan tidak perlu CORS lintas domain. **Keputusan final (bagian 12.1 nomor 7): cookie `HttpOnly` untuk web.** Klien API web memakai `credentials: 'include'` dan tidak menyimpan token sendiri (tidak di memori maupun localStorage). Bearer hanya untuk `mobile_app`.
 - Token berumur pendek. Logout mengakhiri sesi di server bila memungkinkan.
 - Saat logout: panggil `queryClient.clear()` dan kosongkan data pribadi di memori agar tidak bocor ke pengguna berikutnya di perangkat bersama. Keranjang tamu (hanya id dan jumlah) boleh dipertahankan.
 - Parameter `?lanjut=`: terima hanya **path internal** yang diawali satu `/` (bukan `//` dan bukan URL penuh). Tolak selainnya untuk mencegah open redirect.
@@ -472,22 +494,35 @@ Yang **boleh** disalin hampir apa adanya: struktur layout, urutan elemen, skala 
 
 ---
 
-## 12. Keputusan yang masih terbuka (tanyakan, jangan tebak)
+## 12. Keputusan
 
-1. Cara menentukan jarak untuk ongkir dalam kota (pilih kecamatan/kelurahan, titik lokasi di peta/GPS, atau gabungan) dan cara menghitung ongkir luar kota (tarif manual per wilayah, atau ekspedisi yang bergantung pada berat barang).
-2. Cara kerja QRIS (statis dengan verifikasi manual atau lewat payment gateway) dan status pembayarannya.
-3. Apakah ada biaya layanan (saat ini tidak ada).
-4. Login dengan Google (saat ini tidak ada).
-5. Isi dan fitur akun setelah login di luar riwayat pesanan.
-6. Data toko fisik (alamat, jam buka) dan sumbernya.
-7. Logo dan foto toko yang asli.
-8. Mekanisme penyimpanan token autentikasi (cookie `httpOnly` atau lainnya) mengikuti `backend_api`.
+### 12.1 Keputusan final
+
+| # | Topik | Keputusan |
+|---|---|---|
+| 1 | Lokasi pembeli untuk ongkir | Dropdown berjenjang provinsi, kota/kabupaten, kecamatan, desa/kelurahan (dapat dicari), tanpa login, untuk dalam dan luar kota. Pilihan disimpan di perangkat dan dipakai ulang di checkout. |
+| 2 | Aturan ongkir | Diatur admin per wilayah di `mobile_app`; aturan paling spesifik menang; dihitung backend. |
+| 3 | QRIS | QRIS statis dengan konfirmasi manual oleh admin. Payment gateway di pembaruan berikutnya. |
+| 4 | Biaya layanan, login Google | Tidak ada di rilis awal. |
+| 5 | Fitur akun rilis awal | Riwayat pesanan dan alamat tersimpan. Kartu toko fisik hanya tampil bila admin sudah mengisi data toko. |
+| 6 | Logo dan foto | Wordmark teks "Toko Farda" dengan tile "F" biru; foto produk dari Cloudinary. |
+| 7 | Sesi autentikasi web | Cookie `HttpOnly; Secure; SameSite=Lax` plus perlindungan CSRF; Bearer tetap untuk `mobile_app`; web dan API dari domain yang sama (`/api` lewat Nginx). Rencana rinci dibuat di B3. |
+| 8 | Jadwal backend | Paralel dengan fase web; pendaftaran tidak diaktifkan sebelum B1 selesai. |
+| 9 | Stok per satuan | Dihitung server di respons publik (pembulatan ke bawah dari stok dasar dibagi konversi satuan). Aturan di bagian 6 tidak berubah. |
+
+### 12.2 Masih terbuka (tanyakan, jangan tebak)
+
+1. Pembaruan dataset wilayah: data lama berisi 34 provinsi (belum mencakup provinsi baru di Papua) dan jumlah kecamatan serta desa-nya lebih sedikit daripada data terkini. Perbarui bila wilayah itu perlu dilayani.
+2. Rincian ongkir luar kota. Asumsi saat ini: tarif tetap per wilayah yang diatur admin, tanpa memperhitungkan berat barang. Konfirmasi sebelum B5.
+3. Bukti pembayaran QRIS. Usulan rilis awal: tanpa unggah; pembeli menekan "Saya Sudah Bayar" dan admin memeriksa mutasi. Konfirmasi sebelum B6.
+4. Daftar status pesanan dan labelnya.
+5. Data toko fisik (alamat, jam buka) dan tempat admin mengisinya.
 
 ---
 
 ## 13. Fase pengerjaan dan prompt
 
-Setiap fase diakhiri dengan: lint, typecheck, build, pemeriksaan 360px dan 1280px, dan ringkasan perubahan (tanpa commit; commit dilakukan pengguna). Mulai fase dengan menyalin prompt di bawah, atau cukup menulis: "Kerjakan hanya Fase N di bagian 13 `DESIGN_HANDOFF.md`. Jangan mengerjakan fase lain." Keduanya sama efektifnya; agen membaca dokumen ini dari repo.
+Setiap fase diakhiri dengan: lint, typecheck, build, daftar periksa manual untuk 360px dan 1280px (pengujian browser dilakukan pemilik toko), dan ringkasan perubahan (tanpa commit; commit dilakukan pengguna). Mulai fase dengan menyalin prompt di bawah, atau cukup menulis: "Kerjakan hanya Fase N di bagian 13 `DESIGN_HANDOFF.md`. Jangan mengerjakan fase lain." Keduanya sama efektifnya; agen membaca dokumen ini dari repo.
 
 ### Skill per fase
 
@@ -509,7 +544,7 @@ Skill hanya pembantu. Jika sarannya bertentangan dengan `PRODUCT.md` atau dokume
 
 ### Fase 1: Fondasi
 
-> Siapkan `web_app` sesuai bagian 2, 3, dan 6 `DESIGN_HANDOFF.md`: Tailwind v4 dengan token, font lokal Plus Jakarta Sans, React Router dengan rute `React.lazy`, TanStack Query, klien API tipis, util `formatRupiah` (dengan uji unit) dan `hitungTotal`, serta kerangka layout (Header mobile/desktop dan BottomNav). Sertakan halaman galat sesuai 4.6 (rute `*`, `errorElement`, komponen `ErrorPage`). Belum ada halaman isi. `lang="id"` dan viewport yang benar.
+> Ubah `web_app` dari template Vite + React JavaScript menjadi TypeScript, hapus berkas starter yang tidak dipakai, lalu siapkan sesuai bagian 2, 3, dan 6 `DESIGN_HANDOFF.md`: Tailwind v4 dengan token, font lokal Plus Jakarta Sans, React Router dengan rute `React.lazy`, TanStack Query, klien API tipis dengan adapter mock khusus mode pengembangan (berlabel "Data Contoh") mengikuti kontrak di 4.7 dan 6 karena endpoint publik backend belum ada, util `formatRupiah` (dengan uji unit) dan `hitungTotal`, serta kerangka layout (Header mobile/desktop dan BottomNav). Sertakan halaman galat sesuai 4.6 (rute `*`, `errorElement`, komponen `ErrorPage`). Belum ada halaman isi. Jangan mengubah `backend_api` dan `mobile_app`. `lang="id"` dan viewport yang benar.
 
 ### Fase 2: Komponen dasar
 
@@ -517,19 +552,19 @@ Skill hanya pembantu. Jika sarannya bertentangan dengan `PRODUCT.md` atau dokume
 
 ### Fase 3: Beranda, katalog, detail produk (baca-saja)
 
-> Implementasikan `/`, `/katalog`, dan `/produk/:id` memakai data API. Ikuti `Beranda*.html` dan `Katalog_Produk.html` untuk struktur, dengan keputusan bagian 1 dan layout bagian 3 dan 4.1. Sertakan pencarian, filter kategori, urutan, pagination sesuai 4.7, skeleton, dan keadaan kosong/galat. Desktop memakai sidebar dan grid 3-4 kolom. Tombol "+ Keranjang" boleh belum berfungsi pada fase ini.
+> Implementasikan `/`, `/katalog`, dan `/produk/:id` memakai data API (endpoint publik dari tahap B2; bila belum siap, pakai adapter mock mode pengembangan). Ikuti `Beranda*.html` dan `Katalog_Produk.html` untuk struktur, dengan keputusan bagian 1 dan layout bagian 3 dan 4.1. Sertakan pencarian, filter kategori, urutan, pagination sesuai 4.7, skeleton, dan keadaan kosong/galat. Desktop memakai sidebar dan grid 3-4 kolom. Tombol "+ Keranjang" boleh belum berfungsi pada fase ini.
 
 ### Fase 4: Keranjang dan ongkir
 
-> Implementasikan store keranjang (Zustand + persist, aturan di bagian 6), `CartBar`, halaman `/keranjang`, `ShippingEstimator` (bagian 7), dan opsi "Ambil di Toko". Aturan ongkir diatur admin lewat `mobile_app` dan dihitung backend; web hanya mengirim lokasi dan menampilkan hasilnya. Cara menentukan lokasi pembeli belum diputuskan: **tanyakan kepada saya** sebelum membangun. Semua total memakai `hitungTotal`. Sinkronkan harga dan stok dengan API saat halaman dibuka. Pastikan alur tanpa login berjalan.
+> Implementasikan store keranjang (Zustand + persist, aturan di bagian 6), `CartBar`, halaman `/keranjang`, `ShippingEstimator` (bagian 7), dan opsi "Ambil di Toko". Aturan ongkir diatur admin lewat `mobile_app` dan dihitung backend; web hanya mengirim lokasi dan menampilkan hasilnya. Lokasi pembeli ditentukan lewat `WilayahSelect` berjenjang (bagian 7). Semua total memakai `hitungTotal`. Sinkronkan harga dan stok dengan API saat halaman dibuka. Pastikan alur tanpa login berjalan.
 
 ### Fase 5: Masuk dan Daftar
 
-> Implementasikan `/masuk` (tab Masuk dan Daftar) dengan banner konteks pesanan, validasi sisi klien, penanganan galat dari API, route guard untuk `/checkout/*` dan `/akun/*`, serta pengalihan kembali ke `?lanjut=` setelah berhasil (hanya path internal). Terapkan sesi dan pembersihan cache saat logout sesuai bagian 10.3. Tanpa tombol Google.
+> Implementasikan `/masuk` (tab Masuk dan Daftar) dengan banner konteks pesanan, validasi sisi klien, penanganan galat dari API, route guard untuk `/checkout/*` dan `/akun/*`, serta pengalihan kembali ke `?lanjut=` setelah berhasil (hanya path internal). Terapkan sesi (cookie `HttpOnly`; klien API memakai `credentials: 'include'` dan tidak menyimpan token sendiri) dan pembersihan cache saat logout sesuai bagian 10.3. Hapus penanganan token di memori pada klien API bila masih ada. Tanpa tombol Google.
 
 ### Fase 6: Checkout
 
-> Implementasikan `/checkout/alamat`, `/checkout/konfirmasi`, dan `/pesanan/:id/berhasil`. Langkah alamat dilewati untuk "Ambil di Toko". Metode pembayaran sementara: Bayar di Toko (ambil), COD (antar), dan QRIS (keduanya), dirender dari data API. Untuk QRIS, **tanyakan kepada saya** cara kerjanya sebelum membangun alurnya. Validasi ulang stok dan harga sebelum membuat pesanan. Tangani galat stok tidak cukup dengan pesan yang jelas. Terapkan bagian 10.4: tombol dinonaktifkan saat proses, kunci idempotensi, dan total dihitung ulang backend.
+> Implementasikan `/checkout/alamat`, `/checkout/konfirmasi`, dan `/pesanan/:id/berhasil`. Langkah alamat dilewati untuk "Ambil di Toko". Metode pembayaran sementara: Bayar di Toko (ambil), COD (antar), dan QRIS (keduanya), dirender dari data API. QRIS pada rilis awal adalah QRIS statis dengan konfirmasi manual admin (bagian 6, aturan 7 dan 4.3); jangan membangun integrasi payment gateway. Validasi ulang stok dan harga sebelum membuat pesanan. Tangani galat stok tidak cukup dengan pesan yang jelas. Terapkan bagian 10.4: tombol dinonaktifkan saat proses, kunci idempotensi, dan total dihitung ulang backend.
 
 ### Fase 7: Akun dan riwayat pesanan
 
@@ -537,11 +572,80 @@ Skill hanya pembantu. Jika sarannya bertentangan dengan `PRODUCT.md` atau dokume
 
 ### Fase 8: Poles dan verifikasi
 
-> Audit seluruh halaman: horizontal overflow di 320-1920px, touch target ≥44/40px, teks ≥12px, kontras, navigasi keyboard, label dan `aria-*`, state kosong/galat/loading di semua halaman, ukuran bundle awal, dan Lighthouse mobile terhadap anggaran di 8.1. Pastikan animasi hanya yang terdaftar di 8.2. Perbaiki temuan, lalu laporkan ringkasan. Terakhir siapkan konfigurasi Nginx (`try_files`, cache, kompresi) dan rencana endpoint Open Graph untuk `/produk/:id`.
+> Audit seluruh halaman tanpa membuka browser (periksa lewat kode, lint aksesibilitas, dan analisis bundle; sediakan daftar periksa manual untuk pengujian browser dan Lighthouse yang saya jalankan sendiri): horizontal overflow di 320-1920px, touch target ≥44/40px, teks ≥12px, kontras, navigasi keyboard, label dan `aria-*`, state kosong/galat/loading di semua halaman, ukuran bundle awal, dan Lighthouse mobile terhadap anggaran di 8.1. Pastikan animasi hanya yang terdaftar di 8.2. Perbaiki temuan, lalu laporkan ringkasan. Terakhir siapkan konfigurasi Nginx (`try_files`, cache, kompresi) dan rencana endpoint Open Graph untuk `/produk/:id`.
 
 ### Fase 9: Audit keamanan
 
 > Lakukan audit keamanan terhadap `web_app` dan endpoint `backend_api` yang dipakai web, mengikuti bagian 10. Periksa: (1) otorisasi kepemilikan di setiap endpoint pesanan, alamat, dan profil (uji: pengguna A mengakses data pengguna B lewat API langsung harus mendapat 404); (2) pemisahan peran pelanggan dan admin; (3) field sensitif pada respons publik (harga modal, supplier, catatan internal); (4) rate limiting; (5) penyimpanan sesi, CSRF, dan CORS; (6) header keamanan Nginx; (7) `dangerouslySetInnerHTML`, rahasia di `VITE_*`, dan `npm audit`; (8) validasi redirect `?lanjut=`. Laporkan temuan berurutan menurut risiko, tulis tes otomatis untuk poin 1 dan 2, dan jangan mengubah kode `backend_api` tanpa persetujuan saya.
+
+### Jalur backend (dikerjakan terpisah dari fase web)
+
+Audit Fase 0 menunjukkan `backend_api` perlu perubahan sebelum web dibuka untuk pelanggan. Jalur ini berjalan **paralel** dengan Fase 1-2 dan harus selesai sebelum fase web yang bersangkutan memakai data nyata. Kerjakan di sesi terpisah dan jangan di sesi yang sama dengan fase web.
+
+Aturan jalur backend:
+
+- **Jangan mengubah kontrak endpoint yang dipakai `mobile_app`.** Tambahkan endpoint baru (mis. `/api/public/...` dan `/api/me/...`) dengan struktur respons sendiri.
+- **Satu sumber skema.** Skema berubah hanya lewat berkas migrasi SQL (`golang-migrate`). `cmd/server/main.go` saat ini juga memanggil `AutoMigrate` untuk beberapa model; ia mengubah skema otomatis setiap server dinyalakan, termasuk bila server dinyalakan terhadap database utama. Pada B1, usulkan dan (setelah persetujuan) nonaktifkan `AutoMigrate` atau batasi agar tidak mengubah skema. Kolom dan tabel baru **tidak** boleh ditambahkan lewat `AutoMigrate`.
+- Migrasi menambah kolom `role` dengan nilai awal `admin` untuk semua pengguna yang sudah ada (semuanya staf toko), agar `mobile_app` tetap berjalan. Pendaftar baru dari web selalu `pelanggan`.
+- **Jangan mengaktifkan pendaftaran (`POST /auth/register`) sebelum B1 selesai.** Saat ini token pengguna mana pun dapat mengakses data admin dan POS.
+- Jelaskan migrasi dan dampaknya ke `mobile_app` **sebelum** menulis kode. **Jangan menyentuh database utama/produksi**: berkas migrasi boleh dibuat dan dijalankan hanya di database lokal, dan minta pengguna mengonfirmasi bahwa targetnya database lokal sebelum menjalankan migrasi atau seed, dan jangan menampilkan isi `.env` di jawaban. Setiap tahap disertai tes otomatis.
+
+Persiapan sebelum B1 (dilakukan pemilik toko, bukan agen):
+
+1. Cek jenis database yang dipakai backend (driver di `backend_api/go.mod`), lalu buat database **lokal kosong** dengan jenis yang sama.
+2. Pastikan `.env` di `backend_api/` hanya berisi kredensial lokal. Simpan kredensial produksi di luar folder proyek (mis. pengelola kata sandi) dan pastikan `.env` ada di `.gitignore`.
+3. Jalankan migrasi di database lokal. Bila perlu data uji, pulihkan salinan data produksi ke database lokal di laptop; jangan sebaliknya.
+4. Jika kredensial produksi sempat berada di `.env` yang bisa dibaca agen, pertimbangkan mengganti kata sandi database produksi setelah database lokal siap.
+
+| Tahap | Isi | Dibutuhkan oleh |
+|---|---|---|
+| B1 | **Role dan otorisasi.** Kolom `role` (`admin` atau `pelanggan`), middleware peran di semua endpoint admin/POS (daftar lengkap ada di hasil audit Fase 0). `/api/transactions*` dibatasi admin. Tes: token pelanggan ke endpoint admin harus 403. | Semua (prasyarat keamanan) |
+| B2 | **Katalog publik.** `GET /api/public/products` (`hal`, `per_hal`, `q`, `kategori`, `urut`; respons `{ items, total }`), `/api/public/products/:id`, `/api/public/categories`. Struktur respons publik tanpa `barcode`, harga modal, atau field internal; hanya satuan aktif; `stok` per satuan **dihitung server** (pembulatan ke bawah dari stok dasar dibagi konversi satuan); kolom `description` produk. | Fase 3 |
+| B3 | **Auth untuk web.** Kolom `phone` unik, `POST /auth/register` (peran `pelanggan`, abaikan `role` dari body), login dengan nomor WhatsApp atau email, cookie `HttpOnly; Secure; SameSite=Lax` plus perlindungan CSRF untuk web (Bearer tetap untuk mobile), logout, CORS allowlist atau same-origin. | Fase 5 |
+| B4 | **Perbaikan keamanan auth.** Pesan lupa sandi tidak membocorkan email terdaftar, OTP memakai `crypto/rand`, rate limiting untuk login, daftar, lupa sandi, reset, dan estimasi ongkir. | Fase 5, Fase 9 |
+| B5 | **Wilayah dan ongkir.** Tabel wilayah empat tingkat (provinsi, kota/kabupaten, kecamatan, desa/kelurahan) memakai data lama milik pemilik toko (lihat "Data wilayah" di bawah), endpoint wilayah berjenjang publik, tabel aturan ongkir per wilayah (diatur admin dari `mobile_app`, aturan paling spesifik menang), dan endpoint estimasi publik. Keputusan sudah final (bagian 12.1). | Fase 4 |
+| B6 | **Pesanan pelanggan.** Tabel pesanan (`user_id`, alamat, ambil/antar, ongkir, metode bayar, status, kunci idempotensi), endpoint `/api/me/orders*` dengan pemeriksaan kepemilikan (404 bila bukan milik pengguna), hitung ulang harga, stok, ongkir, dan total di server, pengurangan stok transaksional, alamat tersimpan, serta konfigurasi toko dan metode bayar. Termasuk alur QRIS statis dengan konfirmasi manual (gambar QR dari pengaturan toko; admin mengonfirmasi pembayaran dari `mobile_app`). | Fase 6, 7 |
+
+### Data wilayah (untuk B5)
+
+Pemilik toko sudah memiliki data wilayah dari proyek lain (MySQL): `provinsi` 34 baris, `kabupaten_kotas` 514, `kecamatans` 7.071, dan `kelurahan_desas` 82.375. Strukturnya cocok dengan rencana: empat tingkat dengan kunci induk, dan kode bertingkat (`11`, `1101`, `1101010`, `1101010001`) yang tampak mengikuti kode BPS.
+
+Gunakan kembali datanya dengan nama tabel yang konsisten dengan tabel backend lain (`users`, `products`, `units`, dan seterusnya):
+
+| Tabel lama | Tabel baru | Kolom |
+|---|---|---|
+| `provinsi` | `provinces` | `id`, `name` |
+| `kabupaten_kotas` | `regencies` (kabupaten dan kota) | `id`, `province_id`, `name` |
+| `kecamatans` | `districts` | `id`, `regency_id`, `name` |
+| `kelurahan_desas` | `villages` | `id`, `district_id`, `name` |
+
+Langkah ekspor dari database lama (dilakukan pemilik toko di phpMyAdmin, satu kueri per tabel; ekspor hasil kueri sebagai CSV UTF-8):
+
+```sql
+SELECT id, nama_provinsi AS name FROM provinsi ORDER BY id;
+SELECT id, provinsi_id AS province_id, nama_kabupaten_kota AS name FROM kabupaten_kotas ORDER BY id;
+SELECT id, kabupaten_kota_id AS regency_id, nama_kecamatan AS name FROM kecamatans ORDER BY id;
+SELECT id, kecamatan_id AS district_id, nama_kelurahan_desa AS name FROM kelurahan_desas ORDER BY id;
+```
+
+Simpan sebagai `provinces.csv`, `regencies.csv`, `districts.csv`, dan `villages.csv` di `backend_api/data/wilayah/`. Header kolom harus persis seperti nama kolom tabel baru. Jangan membuka lalu menyimpan CSV di Excel (kode panjang bisa berubah format).
+
+Skrip impor (ditulis agen, dijalankan pemilik toko atau agen **hanya di database lokal**): membaca keempat CSV berurutan (provinces, regencies, districts, villages), memasukkan per batch dalam transaksi, idempoten (dijalankan ulang tidak menggandakan data), lalu mencetak jumlah baris. Hasil yang benar: 34, 514, 7.071, dan 82.375 baris, tanpa baris yatim (setiap kabupaten/kota punya provinsi, setiap kecamatan punya kabupaten/kota, setiap desa punya kecamatan).
+
+Aturan:
+
+- `id` tetap memakai **kode aslinya** (bilangan bulat besar, `BIGINT`), jangan diganti nomor urut baru. Di API dikirim sebagai string.
+- Kolom `created_at` dan `updated_at` tidak dibuat (selalu kosong pada data lama; ini data referensi statis).
+- Beri indeks pada kolom induk (`province_id`, `regency_id`, `district_id`).
+- Berkas migrasi hanya membuat **struktur** tabel. Isi datanya dimuat lewat langkah terpisah (skrip impor atau berkas SQL/CSV di `backend_api/data/wilayah/`), bukan lewat satu migrasi raksasa. Pemilik toko mengekspor data dari database proyek lama (CSV atau SQL). Agen boleh menulis skrip impor, tetapi **hanya menjalankannya di database lokal**. Memuat data ke database utama dilakukan sendiri oleh pemilik toko.
+- Periksa jenis database yang dipakai `backend_api`, lalu sesuaikan tipe kolom dan format impor (data lama berasal dari MySQL).
+- Endpoint publik berjenjang, misalnya `GET /api/public/wilayah/provinces`, `/regencies?province_id=`, `/districts?regency_id=`, dan `/villages?district_id=`. Respons `{ items: [{ id, name }] }`, diurutkan menurut nama. Beri header cache panjang karena data hampir tidak berubah, dan di web pakai `staleTime: Infinity` pada TanStack Query. Daftar per tingkat kecil (puluhan item), jadi pencarian di dropdown cukup dilakukan di sisi web.
+- Nama di data lama berhuruf kapital semua. Tampilkan dengan huruf kapital di awal kata di web, tetapi jaga singkatan seperti DKI dan DI serta angka romawi. Data di database tidak diubah.
+- `mobile_app` memakai endpoint yang sama saat admin mengatur aturan ongkir per wilayah.
+
+Prompt per tahap (ganti `B1` sesuai tahap):
+
+> Kerjakan hanya tahap B1 di "Jalur backend" `DESIGN_HANDOFF.md`, mengikuti aturannya dan bagian 10. Jangan mengubah kontrak endpoint yang dipakai `mobile_app`. Mulai dengan menjelaskan rencana, migrasi, dan dampaknya ke `mobile_app`, lalu tunggu persetujuan saya sebelum menulis kode. Sertakan tes otomatis, jangan menyentuh database utama/produksi (migrasi hanya di database lokal), dan jangan menjalankan perintah git.
 
 ---
 

@@ -19,8 +19,11 @@ Baca dokumen berikut sebelum mengerjakan apa pun, sesuai urutan prioritas:
 - Kerjakan **satu fase per permintaan**. Tulis rencana singkat dulu. Jika menemui hal yang belum diputuskan (`DESIGN_HANDOFF.md` bagian 12), berhenti dan tanyakan.
 - Keamanan mengikuti `DESIGN_HANDOFF.md` bagian 10. Otorisasi ada di backend, bukan di guard rute React.
 - **Jangan mengubah `backend_api/` atau `mobile_app/`** tanpa persetujuan eksplisit. Usulkan perubahan, jelaskan dampaknya.
+- **Jangan menyentuh database utama/produksi.** Berkas migrasi boleh dibuat dan dijalankan hanya pada database lokal/pengembangan. Jangan membaca atau memakai kredensial produksi; minta pengguna mengonfirmasi bahwa targetnya database lokal sebelum menjalankan migrasi atau seed, dan jangan menampilkan isi `.env` di jawaban.
+- Perubahan skema database hanya lewat berkas migrasi SQL (`golang-migrate`). Jangan menambah kolom atau tabel lewat `AutoMigrate`.
 - Patuhi anggaran performa (bagian 8.1) dan aturan animasi (bagian 8.2). Jangan menambah dependensi tanpa persetujuan.
-- Sebelum menyatakan selesai: jalankan lint, typecheck, dan build; periksa tampilan di lebar 360px dan 1280px tanpa horizontal overflow.
+- Sebelum menyatakan selesai: jalankan lint, typecheck, test, dan build. **Jangan menggunakan browser dan jangan terhubung ke Chrome pengguna** (termasuk remote debugging); pengujian tampilan dilakukan pengguna secara manual. Sertakan daftar periksa manual singkat di laporan (halaman dan lebar 360px/1280px yang perlu dilihat).
+- Akses minimum: bekerja hanya di dalam folder proyek. Jangan meminta kredensial, akses ke akun pengguna, atau izin tambahan, dan jangan mengubah pengaturan sistem atau browser pengguna.
 - **Jangan menjalankan perintah git yang mengubah repo atau terhubung ke remote**: commit, push, pull, fetch, checkout, branch, merge, rebase, reset, stash, dan sejenisnya. Pengguna mengelola git secara manual. Perintah baca-saja seperti `git status` dan `git diff` boleh.
 - Setelah fase selesai, laporkan ringkasan perubahan dan daftar berkas yang diubah agar pengguna dapat meninjau dan melakukan commit sendiri.
 
