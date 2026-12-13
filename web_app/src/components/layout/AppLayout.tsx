@@ -1,0 +1,44 @@
+import { Suspense } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { BottomNav } from './BottomNav';
+import { Header } from './Header';
+
+function PageSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Memuat halaman" className="space-y-4 py-4">
+      <div className="h-8 w-48 animate-pulse rounded-[10px] bg-line/70" />
+      <div className="h-32 w-full animate-pulse rounded-[12px] bg-line/60" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="h-44 animate-pulse rounded-[12px] bg-line/60" />
+        <div className="h-44 animate-pulse rounded-[12px] bg-line/60" />
+        <div className="hidden h-44 animate-pulse rounded-[12px] bg-line/60 lg:block" />
+        <div className="hidden h-44 animate-pulse rounded-[12px] bg-line/60 lg:block" />
+      </div>
+    </div>
+  );
+}
+
+export function AppLayout() {
+  const { pathname } = useLocation();
+
+  // Tab bar disembunyikan di alur masuk dan checkout (bagian 3).
+  const hideBottomNav =
+    pathname.startsWith('/masuk') || pathname.startsWith('/checkout');
+
+  return (
+    <div className="flex min-h-screen flex-col bg-ground text-ink">
+      <Header />
+      <main
+        className={[
+          'mx-auto w-full max-w-[1280px] flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-7',
+          hideBottomNav ? 'pb-8' : 'pb-20 lg:pb-10',
+        ].join(' ')}
+      >
+        <Suspense fallback={<PageSkeleton />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      {!hideBottomNav && <BottomNav />}
+    </div>
+  );
+}
