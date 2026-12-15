@@ -41,14 +41,13 @@ export async function fetchProducts(
   });
 }
 
-export async function fetchProductById(id: string): Promise<Product> {
+export async function fetchProductById(
+  id: string,
+): Promise<{ item: Product; isMockData?: boolean }> {
   if (isDevMockEnabled()) {
     const { fetchProductByIdMock } = await import('./mockAdapter');
-    const res = await fetchProductByIdMock(id);
-    if (!res.item) {
-      throw new Error('Produk tidak ditemukan');
-    }
-    return res.item;
+    return fetchProductByIdMock(id);
   }
-  return apiFetch<Product>(`/products/${encodeURIComponent(id)}`);
+  const item = await apiFetch<Product>(`/products/${encodeURIComponent(id)}`);
+  return { item };
 }

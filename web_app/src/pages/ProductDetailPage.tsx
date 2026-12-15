@@ -1,0 +1,266 @@
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, Package } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { fetchProductById } from '../api/catalog';
+import { ApiError } from '../api/client';
+import { ErrorPage } from '../components/ErrorPage';
+import { PriceText } from '../components/PriceText';
+import { LOW_STOCK_THRESHOLD } from '../components/ProductCard';
+import { QuantityStepper } from '../components/QuantityStepper';
+import { UnitPill } from '../components/UnitPill';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Skeleton } from '../components/ui/Skeleton';
+import { cldUrl } from '../utils/cloudinary';
+
+export default function ProductDetailPage() {
+  const { id = '' } = useParams();
+  const [selectedUnitId, setSelectedUnitId] = useState<string>('');
+  const [qty, setQty] = useState<number>(1);
+
+  const productQuery = useQuery({
+    queryKey: ['product-detail', id],
+    queryFn: () => fetchProductById(id),
+    enabled: Boolean(id),
+  });
+
+  const product = productQuery.data?.item;
+  const isMockData = Boolean(productQuery.data?.isMockData);
+
+  useEffect(() => {
+    if (product) {
+      document.title = `${product.nama} — Toko Farda`;
+      const firstAvail =
+        product.satuan.find((u) => u.stok > 0) ?? product.satuan[0];
+      setSelectedUnitId(firstAvail?.id ?? '');
+      setQty(1);
+    }
+  }, [product]);
+
+  if (productQuery.isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-5 w-64" />
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
+          <Skeleton className="aspect-square w-full max-w-[520px]" />
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-11 w-full max-w-[320px]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (productQuery.isError) {
+    if (
+      productQuery.error instanceof ApiError &&
+      productQuery.error.status === 404
+    ) {
+      return <ErrorPage variant="404-product" />;
+    }
+
+    return (
+      <ErrorState
+        isNetworkError={
+          productQuery.error instanceof ApiError &&
+          productQuery.error.isNetworkError
+        }
+        onRetry={() => productQuery.refetch()}
+      />
+    );
+  }
+
+  if (!product) {
+    return <ErrorPage variant="404-product" />;
+  }
+
+  const activeUnit =
+    product.satuan.find((u) => u.id === selectedUnitId) ?? product.satuan[0];
+  const allOutOfStock = product.satuan.every((u) => u.stok <= 0);
+  const currentStock = activeUnit?.stok ?? 0;
+  const isOutOfStock = allOutOfStock || currentStock <= 0;
+  const isLowStock = !isOutOfStock && currentStock <= LOW_STOCK_THRESHOLD;
+
+  const imageUrl = cldUrl(product.fotoDetailUrl ?? product.fotoUrl, { w: 720 });
+
+  const stockText = isOutOfStock
+    ? 'Stok habis'
+    : isLowStock
+      ? `Stok menipis: tersisa ${currentStock} ${activeUnit?.label ?? ''}`
+      : `Stok tersedia: ${currentStock} ${activeUnit?.label ?? ''}`;
+
+  return (
+    <div className="space-y-5 pb-20 lg:pb-6">
+      {/* Breadcrumb desktop (bagian 4.1) */}
+      <nav
+        aria-label="Breadcrumb"
+        className="hidden items-center gap-1.5 text-[13px] font-semibold text-mute lg:flex"
+      >
+        <Link to="/" className="hover:text-ink">
+          Beranda
+        </Link>
+        <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        <Link
+          to={`/katalog?kategori=${encodeURIComponent(product.kategoriId)}`}
+          className="hover:text-ink"
+        >
+          {product.kategoriNama ?? 'Katalog'}
+        </Link>
+        <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        <span className="truncate text-ink">{product.nama}</span>
+      </nav>
+
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-10">
+        {/* Gambar 1:1 */}
+        <div className="w-full max-w-[520px] overflow-hidden rounded-[12px] border border-line bg-white">
+          <div className="aspect-square w-full bg-brand-soft/60">
+            {imageUrl ? (
+              <img
+                src={imageUrl}
+                alt={product.nama}
+                width={520}
+                height={520}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center text-brand/45">
+                <Package className="h-16 w-16" strokeWidth={1.5} aria-hidden="true" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Informasi produk */}
+        <div className="space-y-4 rounded-[12px] border border-line bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            {product.kategoriNama && (
+              <Badge variant="info">{product.kategoriNama}</Badge>
+            )}
+            {allOutOfStock ? (
+              <Badge variant="muted">Stok Habis</Badge>
+            ) : isLowStock ? (
+              <Badge variant="amber" dot>
+                Stok Menipis
+              </Badge>
+            ) : null}
+            {isMockData && (
+              <Badge variant="amber" dot>
+                Data Contoh
+              </Badge>
+            )}
+          </div>
+
+          <h1 className="text-[20px] font-extrabold leading-7 text-ink sm:text-[24px] sm:leading-8">
+            {product.nama}
+          </h1>
+
+          {/* Pilihan satuan */}
+          {product.satuan.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[13px] font-bold text-ink">Pilih Satuan</p>
+              <div className="flex flex-wrap gap-2">
+                {product.satuan.map((unit) => (
+                  <UnitPill
+                    key={unit.id}
+                    label={unit.label}
+                    selected={unit.id === activeUnit?.id}
+                    outOfStock={unit.stok <= 0}
+                    onClick={() => {
+                      setSelectedUnitId(unit.id);
+                      setQty(1);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Harga & teks stok satuan terpilih */}
+          <div className="space-y-1 border-t border-line pt-4">
+            {activeUnit && (
+              <PriceText
+                amount={activeUnit.harga}
+                unitSuffix={activeUnit.label}
+                size="lg"
+              />
+            )}
+            <p
+              className={[
+                'text-[13px] font-semibold',
+                isOutOfStock
+                  ? 'text-danger'
+                  : isLowStock
+                    ? 'text-accent-ink'
+                    : 'text-mute',
+              ].join(' ')}
+            >
+              {stockText}
+            </p>
+          </div>
+
+          {/* Deskripsi */}
+          {product.deskripsi && (
+            <div className="border-t border-line pt-4">
+              <h2 className="text-[14px] font-bold text-ink">Deskripsi Produk</h2>
+              <p className="mt-1.5 text-[14px] leading-6 text-mute">
+                {product.deskripsi}
+              </p>
+            </div>
+          )}
+
+          {/* Aksi desktop (tidak menempel) */}
+          <div className="hidden items-center gap-3 border-t border-line pt-4 lg:flex">
+            {allOutOfStock || isOutOfStock ? (
+              <Button size="md" disabled fullWidth>
+                Stok Habis
+              </Button>
+            ) : (
+              <>
+                <QuantityStepper
+                  value={qty}
+                  max={currentStock}
+                  mode="cart"
+                  itemName={product.nama}
+                  onChange={setQty}
+                />
+                <Button size="md" className="flex-1">
+                  Tambah ke Keranjang
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bar aksi menempel di bawah layar pada mobile/tablet (bagian 4.1) */}
+      <div className="fixed inset-x-0 bottom-14 z-10 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+        <div className="mx-auto flex max-w-[640px] items-center gap-3">
+          {allOutOfStock || isOutOfStock ? (
+            <Button size="md" disabled fullWidth>
+              Stok Habis
+            </Button>
+          ) : (
+            <>
+              <QuantityStepper
+                value={qty}
+                max={currentStock}
+                mode="cart"
+                itemName={product.nama}
+                onChange={setQty}
+              />
+              <Button size="md" className="flex-1">
+                Tambah ke Keranjang
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
