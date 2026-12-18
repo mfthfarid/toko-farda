@@ -78,7 +78,7 @@ function NumberRow({
             <span
               key={token}
               aria-hidden="true"
-              className="grid h-11 min-w-8 place-items-center text-[13px] font-semibold text-mute"
+              className="grid h-11 min-w-8 place-items-center text-[13px] font-bold text-mute"
             >
               …
             </span>
@@ -181,7 +181,7 @@ export function Pagination({
         </button>
       </div>
 
-      <p className="text-[12px] font-semibold text-mute sm:hidden">
+      <p className="text-[12px] font-bold text-mute sm:hidden">
         Halaman {safeCurrent} dari {totalPages}
       </p>
     </nav>

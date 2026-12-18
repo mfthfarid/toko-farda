@@ -14,7 +14,7 @@ import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
 import type { Product } from '../types/api';
-import { cldUrl } from '../utils/cloudinary';
+import { cldSrcSet, cldUrl } from '../utils/cloudinary';
 
 export default function ProductDetailPage() {
   const { id = '' } = useParams();
@@ -27,6 +27,21 @@ export default function ProductDetailPage() {
 
   const product = productQuery.data?.item;
   const isMockData = Boolean(productQuery.data?.isMockData);
+
+  useEffect(() => {
+    if (productQuery.isLoading) {
+      document.title = 'Memuat Produk — Toko Farda';
+    } else if (productQuery.isError) {
+      const isNotFound =
+        productQuery.error instanceof ApiError &&
+        productQuery.error.status === 404;
+      document.title = isNotFound
+        ? 'Produk Tidak Ditemukan — Toko Farda'
+        : 'Gagal Memuat Produk — Toko Farda';
+    } else if (!product) {
+      document.title = 'Produk Tidak Ditemukan — Toko Farda';
+    }
+  }, [productQuery.isLoading, productQuery.isError, productQuery.error, product]);
 
   if (productQuery.isLoading) {
     return (
@@ -108,7 +123,11 @@ function ProductDetailContent({
   const isOutOfStock = allOutOfStock || currentStock <= 0;
   const isLowStock = !isOutOfStock && currentStock <= LOW_STOCK_THRESHOLD;
 
-  const imageUrl = cldUrl(product.fotoDetailUrl ?? product.fotoUrl, { w: 720 });
+  const imageSource = product.fotoDetailUrl ?? product.fotoUrl;
+  const imageUrl = cldUrl(imageSource, { w: 720 });
+  const imageSrcSet = cldSrcSet(imageSource, [360, 520, 720, 1040]);
+  const imageSizes =
+    '(min-width: 1024px) 520px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)';
 
   const stockText = isOutOfStock
     ? 'Stok habis'
@@ -121,7 +140,7 @@ function ProductDetailContent({
       {/* Breadcrumb desktop (bagian 4.1) */}
       <nav
         aria-label="Breadcrumb"
-        className="hidden items-center gap-1.5 text-[13px] font-semibold text-mute lg:flex"
+        className="hidden items-center gap-1.5 text-[13px] font-bold text-mute lg:flex"
       >
         <Link to="/" className="hover:text-ink">
           Beranda
@@ -144,9 +163,13 @@ function ProductDetailContent({
             {imageUrl ? (
               <img
                 src={imageUrl}
+                srcSet={imageSrcSet}
+                sizes={imageSizes}
                 alt={product.nama}
                 width={520}
                 height={520}
+                loading="eager"
+                fetchPriority="high"
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -213,7 +236,7 @@ function ProductDetailContent({
             )}
             <p
               className={[
-                'text-[13px] font-semibold',
+                'text-[13px] font-bold',
                 isOutOfStock
                   ? 'text-danger'
                   : isLowStock

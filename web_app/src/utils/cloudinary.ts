@@ -10,3 +10,18 @@ export function cldUrl(url: string | null | undefined, { w }: { w: number }): st
   const rest = url.slice(idx + marker.length);
   return `${prefix}f_auto,q_auto,c_fill,w_${width}/${rest}`;
 }
+
+/** Membuat atribut `srcSet` Cloudinary dari beberapa lebar sekaligus. */
+export function cldSrcSet(
+  url: string | null | undefined,
+  widths: number[],
+): string | undefined {
+  if (!url) return undefined;
+  const cleanWidths = [...new Set(widths.map((w) => Math.max(1, Math.round(w))))].sort(
+    (a, b) => a - b,
+  );
+  if (cleanWidths.length === 0) return undefined;
+  return cleanWidths
+    .map((w) => `${cldUrl(url, { w })} ${w}w`)
+    .join(', ');
+}

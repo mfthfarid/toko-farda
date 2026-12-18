@@ -5,6 +5,7 @@ import {
   clampPage,
   countTotalPages,
   parsePageParam,
+  resolveCatalogListState,
   resolveOutOfRangePage,
 } from './pagination';
 
@@ -135,5 +136,52 @@ describe('resolveOutOfRangePage', () => {
     expect(
       resolveOutOfRangePage({ hal: 2, itemCount: 0, totalItems: 28, pageSize: 24 }),
     ).toBeNull();
+  });
+});
+
+describe('resolveCatalogListState', () => {
+  const base = {
+    isLoading: false,
+    isError: false,
+    isPlaceholderData: false,
+    outOfRangePage: null,
+    itemCount: 0,
+  };
+
+  it('skeleton saat memuat awal', () => {
+    expect(resolveCatalogListState({ ...base, isLoading: true })).toBe('skeleton');
+  });
+
+  it('error saat permintaan gagal', () => {
+    expect(resolveCatalogListState({ ...base, isError: true })).toBe('error');
+  });
+
+  it('skeleton saat halaman di luar rentang sedang dikoreksi', () => {
+    expect(
+      resolveCatalogListState({ ...base, outOfRangePage: 2 }),
+    ).toBe('skeleton');
+  });
+
+  it('skeleton untuk items kosong yang masih placeholder (transisi koreksi)', () => {
+    expect(
+      resolveCatalogListState({
+        ...base,
+        isPlaceholderData: true,
+        outOfRangePage: null,
+        itemCount: 0,
+      }),
+    ).toBe('skeleton');
+  });
+
+  it('empty hanya untuk data final non-placeholder yang kosong', () => {
+    expect(
+      resolveCatalogListState({ ...base, isPlaceholderData: false, itemCount: 0 }),
+    ).toBe('empty');
+  });
+
+  it('content saat data final berisi produk', () => {
+    expect(
+      resolveCatalogListState({ ...base, itemCount: 8 }),
+    ).toBe('content');
   });
 });

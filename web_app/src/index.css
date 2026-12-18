@@ -5,9 +5,9 @@
   --color-brand: #2563EB;
   --color-brand-soft: #EAF1FE;
   --color-accent: #F59E0B;
-  --color-accent-ink: #B45309;
+  --color-accent-ink: #92400E;
   --color-ink: #0F1B33;
-  --color-mute: #64708A;
+  --color-mute: #5A6580;
   --color-line: #E3E8F1;
   --color-ground: #F5F7FB;
   --color-danger: #DC2626;
@@ -22,6 +22,7 @@
 }
 
 :root {
+  color-scheme: light;
   --gradient-banner: linear-gradient(120deg, #DCE8FF 0%, #EEF4FF 55%, #FFF4DD 100%);
 }
 

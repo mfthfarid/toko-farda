@@ -52,7 +52,7 @@ export function Input({
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-[12px] font-semibold text-danger">
+        <p id={errorId} role="alert" className="text-[12px] font-bold text-danger">
           {error}
         </p>
       )}

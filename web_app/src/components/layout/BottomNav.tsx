@@ -24,7 +24,7 @@ export function BottomNav() {
               end={tab.end}
               className={({ isActive }) =>
                 [
-                  'flex flex-col items-center justify-center gap-0.5 text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand',
+                  'flex flex-col items-center justify-center gap-0.5 text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand',
                   isActive ? 'text-brand' : 'text-mute',
                 ].join(' ')
               }
