@@ -57,13 +57,14 @@ Desain Lovable disetujui sebagai dasar, dengan perubahan berikut. **Perubahan in
 | Tab bar mobile | Bar rata menempel di bawah layar (border atas, latar putih), **bukan** kapsul melayang. |
 | Touch target | Minimal **44px** tinggi untuk tombol utama dan input; kontrol kecil (stepper, ikon hapus) minimal **40px**. |
 | Ukuran teks | Minimal **12px**. Tidak ada teks 9-11px. |
-| Pill satuan | Hanya menampilkan label satuan (contoh `5 kg`), tinggi minimal 36px. Harga ditampilkan **sekali** di bawahnya mengikuti satuan terpilih. |
+| Pill satuan | Hanya menampilkan label satuan (contoh `5 kg`), tinggi minimal 40px. Harga ditampilkan **sekali** di bawahnya mengikuti satuan terpilih. |
 | Biaya Layanan | **Dihapus** dari UI sampai ada keputusan bisnis. Total = subtotal + ongkir. |
 | Badge "Pelanggan Setia" | **Dihapus** dari halaman akun. |
 | Login Google | **Tidak ada di versi awal** (belum diputuskan). Jangan render tombolnya. |
 | Opsi pengambilan | Tambah **"Ambil di Toko"** (ongkir Rp0, alamat tidak wajib) berdampingan dengan "Antar ke Rumah" di keranjang dan checkout. Sesuai `PRODUCT.md`. |
 | Metode pembayaran | Tiga opsi sementara: **Bayar di Toko** (hanya untuk Ambil di Toko), **COD** (hanya untuk Antar ke Rumah), dan **QRIS** (untuk keduanya). QRIS pada rilis awal berupa **QRIS statis dengan konfirmasi manual oleh admin**; payment gateway menyusul di pembaruan berikutnya. Kartu **Transfer Bank** (BCA, Mandiri, BRI, BNI) di desain Lovable **dihapus**. Ketersediaan tiap metode dirender dari konfigurasi/API. |
 | Pemilih wilayah | Dropdown tunggal "Kecamatan / Kota" di desain Lovable diganti `WilayahSelect` empat tingkat (provinsi, kota/kabupaten, kecamatan, desa/kelurahan), baik di estimasi ongkir maupun form alamat (bagian 7). |
+| Tema | Hanya terang pada rilis awal. **Tanpa mode gelap**; deklarasikan `color-scheme: light` agar browser tidak menggelapkan tampilan secara otomatis. |
 | Istilah | Gunakan "Ambil di Toko", "Antar ke Rumah". Hindari kata Inggris seperti "Sameday". |
 | Hitungan "barang" | "N barang" = jumlah **baris produk** di keranjang (bukan total kuantitas). Terapkan sama di semua layar. |
 | Badge stok | Di kartu produk hanya tampil bila **menipis** (aksen amber) atau **habis** (abu-abu, tombol nonaktif). Stok normal tidak diberi badge. Di halaman detail, tampilkan teks stok per satuan. |
@@ -114,6 +115,8 @@ Font: pasang lokal, **jangan** memakai `@import` Google Fonts.
 npm i @fontsource/plus-jakarta-sans
 ```
 Pakai hanya subset latin. Pilih salah satu: versi variable (`@fontsource-variable/plus-jakarta-sans`, satu berkas) atau maksimal tiga bobot statis (500, 700, 800). Ukur ukuran berkas font di Fase 8 dan pilih yang lebih kecil. Gunakan `font-display: swap` dan preload berkas font utama.
+
+Tema: hanya terang. Pasang `<meta name="color-scheme" content="light">` di `index.html` dan `:root { color-scheme: light; }` di CSS. Jangan menambah variabel atau kelas mode gelap.
 
 Skala tipografi (px): 12 (badge, caption), 13 (label form, teks sekunder), 14 (isi, nama produk), 15-16 (harga, judul kartu), 17-22 (judul halaman), 28-34 (hero desktop). Bobot: 500 isi, 700 label dan nama produk, 800 judul dan harga.
 
@@ -227,7 +230,7 @@ Acuan: pagination "sliding" dari contoh pengguna (angka aktif menonjol, angka la
 - **Ukuran halaman**: 24 produk (habis dibagi 2, 3, dan 4 kolom). Riwayat pesanan 10.
 - **Tampilan ≥ 640px**: `‹  1 … 6 [7] 8 … 60  ›`. Angka aktif: isi `brand`, teks putih, radius `control`. Angka lain: teks `mute`, area sentuh 44px. Sorotan aktif **bergeser** ke angka baru dengan `transform` (200 ms). Tanpa garis dan titik dekoratif, dan tanpa angka raksasa seperti di contoh (menghabiskan ruang di atas produk).
 - **Tampilan < 640px**: `‹  6 [7] 8  ›` dengan teks "Halaman 7 dari 60" di bawahnya. Tombol berukuran 44px.
-- **URL**: `?hal=7`. Tombol kembali dan tautan yang dibagikan harus bekerja. Nilai tidak valid menjadi halaman 1; nilai melebihi total menjadi halaman terakhir.
+- **URL**: `?hal=7`. Tombol kembali dan tautan yang dibagikan harus bekerja. Nilai tidak valid menjadi halaman 1; nilai melebihi total menjadi halaman terakhir. Permintaan ke API memakai nilai yang sudah dibersihkan menjadi bilangan bulat ≥1. Jika respons menunjukkan halaman melebihi total, ganti URL ke halaman terakhir dengan `replace` (bukan menambah riwayat) agar kunci query dan URL kembali sinkron. Jangan memakai nilai terjepit (`clamp`) pada kunci query, karena total baru diketahui setelah respons. Endpoint B2 menjawab halaman di luar rentang dengan `items` kosong dan `total` yang benar (bukan galat); adapter mock harus berperilaku sama.
 - **Perilaku**: pindah halaman menggulir ke awal daftar (pakai `scroll-margin` agar tidak tertutup header sticky). Data halaman lama tetap tampil sampai halaman baru siap (`placeholderData: keepPreviousData`); skeleton hanya bila belum ada cache. Prefetch halaman berikutnya saat idle atau saat tombol "Berikutnya" disorot.
 - **API**: `GET …?hal=7&per_hal=24` mengembalikan `items` dan `total`. Untuk ratusan produk, pagination berbasis offset sudah cukup; pastikan ada indeks pada kolom pengurutan dan pengurutan deterministik (`id` sebagai pengurut kedua).
 - **Aksesibilitas**: `<nav aria-label="Navigasi halaman">`, tombol angka `aria-label="Halaman 7"`, halaman aktif `aria-current="page"`, tombol Sebelumnya/Berikutnya nonaktif di ujung, dan perubahan halaman diumumkan lewat `aria-live="polite"` ("Halaman 7 dari 60").
@@ -243,8 +246,8 @@ Letakkan di `src/components/ui/` (generik) dan `src/components/` (khusus toko). 
 |---|---|
 | `Button` | Varian `primary` (isi brand, teks putih), `secondary` (putih, border `line`, teks brand), `ghost`, `danger` (teks `danger`). Ukuran `md` 44px, `sm` 40px. Radius `control`. Keadaan `loading`. |
 | `Input`, `Textarea`, `Select` | Tinggi 44-48px, radius `control`, border `line`, fokus border `brand` + ring lembut. Label tebal 13px di atas. Pesan galat di bawah dengan warna `danger`. Atribut `inputMode`/`autoComplete` yang tepat (mis. `tel` untuk nomor). |
-| `Chip` | Pill, untuk kategori dan filter. Aktif: isi `brand`, teks putih. |
-| `UnitPill` | Pill pilihan satuan. Terpilih: border `brand` + `brand-soft`. Habis: nonaktif. Tinggi ≥36px. |
+| `Chip` | Pill, untuk kategori dan filter. Aktif: isi `brand`, teks putih. Tinggi 40px, jarak antar chip ≥8px. |
+| `UnitPill` | Pill pilihan satuan. Terpilih: border `brand` + `brand-soft`. Habis: nonaktif. Tinggi ≥40px, jarak antar pill ≥8px. |
 | `Badge` | Radius `badge`, teks 12px. Varian `info`, `amber` (menipis), `muted` (habis). |
 | `QuantityStepper` | Segmen `−  n  +`, tombol 40px, radius `control`. Batas atas = stok. Di keranjang, `−` pada 1 dinonaktifkan dan penghapusan lewat ikon sampah. Di kartu produk, `−` pada 1 mengembalikan ke tombol "+ Keranjang". |
 | `PriceText` | Memakai `formatRupiah`. Opsi sufiks satuan (`/ pouch`). |
@@ -338,7 +341,7 @@ Aturan implementasi:
 - Label, keterangan, dan angka **semuanya dari backend**. Tampilkan "Gratis" bila `biaya === 0`.
 - Estimasi tidak membutuhkan login. Ongkir final dihitung ulang backend saat pesanan dibuat; bila berbeda dari estimasi, tampilkan perubahannya sebelum konfirmasi.
 - Wilayah yang belum terjangkau: tampilkan pesan dari backend (mis. "Alamat ini belum terjangkau pengiriman"), jangan berpura-pura menghitung, dan tetap tawarkan Ambil di Toko.
-- Selama endpoint belum ada: tampilkan "Estimasi ongkir belum tersedia". Angka contoh hanya di mode pengembangan dengan `Badge` "Data Contoh".
+- Selama endpoint belum ada: tampilkan "Estimasi ongkir belum tersedia". Angka contoh hanya di mode pengembangan dengan `Badge` "Data Contoh". **Build produksi tidak boleh memuat adapter mock**: setelah `npm run build`, `dist/` tidak boleh berisi berkas `mockAdapter*` maupun teks "Data Contoh" (impor adapter hanya lewat percabangan `import.meta.env.DEV` agar terpotong saat build).
 
 ---
 
@@ -371,7 +374,7 @@ Keputusan: **CSS saja, tanpa library animasi** (tanpa GSAP, Lenis, atau Motion) 
 
 Aturan:
 
-- Hanya animasikan `transform` dan `opacity` (bukan `width`, `height`, `top`, atau `margin`).
+- Hanya animasikan `transform` dan `opacity` (bukan `width`, `height`, `top`, atau `margin`). Pengecualian tertulis: transisi `color`, `background-color`, dan `border-color` 100-150 ms pada elemen interaktif (hover dan fokus).
 - Durasi 100-220 ms; `ease-out` untuk masuk dan `ease-in` untuk keluar.
 - Hormati `prefers-reduced-motion: reduce` (matikan semua animasi kecuali perubahan keadaan instan).
 - Tidak ada animasi muncul-saat-scroll, parallax, atau smooth scroll kustom.
@@ -389,6 +392,7 @@ Daftar animasi yang diizinkan:
 | Toast | Geser dan pudar | 180 ms |
 | Pagination | Sorotan angka aktif bergeser | 200 ms |
 | Pindah halaman | Tanpa animasi, atau pudar konten 120 ms | 0-120 ms |
+| Tombol dalam keadaan memuat | Ikon berputar (`rotate`) | selama memuat |
 | Stepper jumlah | Tanpa animasi | - |
 
 Jika kelak ada kebutuhan yang tidak bisa dipenuhi CSS, tambahkan library secara terpisah dan lazy-load, dengan persetujuan.
@@ -410,6 +414,7 @@ Jika kelak ada kebutuhan yang tidak bisa dipenuhi CSS, tambahkan library secara 
 Agen tidak memakai browser. Pengujian tampilan dilakukan pemilik toko di Chrome:
 
 - Jalankan `npm run preview` (build produksi) atau `npm run dev` di `web_app/`, lalu buka alamat yang tampil (mis. `http://localhost:4173`).
+- Selama endpoint publik B2 belum ada, adapter mock hanya aktif di mode `npm run dev`. Gunakan `npm run dev` untuk memeriksa tampilan dan data contoh; `npm run preview` (tanpa data) hanya untuk ukuran bundle. Pengukuran Lighthouse yang berarti butuh data nyata (setelah B2); jangan mengukur performa pada server `dev`, karena kodenya belum diminimalkan.
 - DevTools (F12) mode perangkat pada 360px (HP kecil), 390px, 768px (tablet), 1280px, dan 1920px. Periksa: tidak ada scroll horizontal, teks tidak terpotong, tombol mudah ditekan, dan bar bawah tidak menutupi konten.
 - Lighthouse (tab Lighthouse di DevTools): mode Mobile, kategori Performance, Accessibility, dan Best Practices. Jalankan di jendela Incognito tanpa ekstensi agar hasilnya bersih, lalu bandingkan dengan anggaran di 8.1.
 - Tab Network dengan throttling "Slow 4G" dan tab Performance dengan CPU throttling 4x untuk meniru HP murah. Pastikan tidak ada permintaan ke domain lain (mis. `fonts.googleapis.com`).
@@ -533,7 +538,7 @@ Skill hanya pembantu. Jika sarannya bertentangan dengan `PRODUCT.md` atau dokume
 | Sebelum 0 | CodeGraph | Jalankan `codegraph install` sekali (menghubungkan CodeGraph ke Antigravity), lalu `codegraph init` di root proyek, dan mulai ulang Antigravity. Cek dengan `codegraph status`. Tambahkan `.codegraph/` ke `.gitignore`. |
 | 1, 3, 8 | Modern Web Guidance | Aktif otomatis untuk pekerjaan UI, performa, dan aksesibilitas. Target Baseline: Widely available. |
 | Setelah 2 | Impeccable `document` | Membuat `DESIGN.md` dari kode komponen agar konteks Impeccable sama dengan implementasi. |
-| Setelah 3-7 | Impeccable `audit` | `/impeccable audit <halaman>`; perbaiki hanya temuan yang tidak bertentangan dengan dokumen ini. |
+| Setelah 3-7 | Impeccable `audit` | `/impeccable audit <halaman>`: **hanya laporan, tanpa mengubah berkas**. Perbaikan dikerjakan dalam prompt terpisah setelah saya menyetujui temuannya, dan hanya yang tidak bertentangan dengan dokumen ini (mis. tanpa mode gelap). |
 | 8 | Impeccable `critique` dan `polish` | Tinjauan akhir dan perapian. |
 | Semua | Anti-Slop | Hanya sebagai filter teks dan komentar kode. |
 | Tidak dipakai | Taste; Impeccable `craft`, `shape`, `bolder`, `animate`, `colorize` | Bertentangan dengan keputusan desain dan aturan animasi (8.2). |
@@ -552,7 +557,25 @@ Skill hanya pembantu. Jika sarannya bertentangan dengan `PRODUCT.md` atau dokume
 
 ### Fase 3: Beranda, katalog, detail produk (baca-saja)
 
-> Implementasikan `/`, `/katalog`, dan `/produk/:id` memakai data API (endpoint publik dari tahap B2; bila belum siap, pakai adapter mock mode pengembangan). Ikuti `Beranda*.html` dan `Katalog_Produk.html` untuk struktur, dengan keputusan bagian 1 dan layout bagian 3 dan 4.1. Sertakan pencarian, filter kategori, urutan, pagination sesuai 4.7, skeleton, dan keadaan kosong/galat. Desktop memakai sidebar dan grid 3-4 kolom. Tombol "+ Keranjang" boleh belum berfungsi pada fase ini.
+Kerjakan dalam **tiga sub-tahap**, satu sesi untuk masing-masing, agar hasilnya lebih mudah ditinjau dan pekerjaan tidak terputus oleh batas kuota. Data berasal dari endpoint publik tahap B2; bila belum siap, pakai adapter mock mode pengembangan. Tombol "+ Keranjang" boleh belum berfungsi pada fase ini.
+
+#### Fase 3a: Beranda
+
+> Implementasikan `/` (mobile dan desktop) mengikuti `Beranda.html` dan `Beranda__Dekstop_.html`, dengan keputusan bagian 1 dan layout bagian 3. Buat `ProductCard` varian `grid` dan `row` bila belum ada. Sertakan skeleton dan keadaan kosong/galat. Jangan mengerjakan `/katalog` dan `/produk/:id`.
+
+#### Fase 3b: Katalog
+
+> Implementasikan `/katalog` mengikuti `Katalog_Produk.html`: pencarian, filter kategori, urutan, pagination sesuai 4.7 (`?hal=`), sidebar di desktop, grid 2/3/4 kolom, skeleton, dan keadaan kosong/galat. Gunakan komponen yang sudah ada. Jangan mengerjakan halaman lain.
+
+#### Fase 3c: Detail produk
+
+> Implementasikan `/produk/:id` sesuai 4.1 (pilihan satuan memperbarui harga dan stok, status habis, breadcrumb di desktop) beserta tampilan 404 produk (4.6). Jangan mengerjakan halaman lain.
+
+#### Melanjutkan fase yang terhenti di tengah
+
+Jika sebuah sesi terhenti (kuota habis atau galat), **jangan mengirim ulang prompt fase yang sama**: agen baru tidak tahu apa yang sudah ada dan bisa menimpa atau menduplikasi pekerjaan. Gunakan prompt ini:
+
+> Fase 3 di bagian 13 `DESIGN_HANDOFF.md` terhenti di tengah di sesi lain, jadi sebagian pekerjaan sudah ada di repo. Baca `AGENTS.md` dan `DESIGN_HANDOFF.md` (bagian 0, 1, 3, 4.1, 4.5 sampai 4.7, 5, 8, dan Fase 3). Langkah 1, hanya membaca dan tidak mengubah berkas: (a) periksa kondisi repo dengan `git status`, `git diff`, dan menelusuri `web_app/src`; (b) jalankan `npm run lint`, `typecheck`, `test`, dan `build`, lalu laporkan hasilnya apa adanya; (c) laporkan tiap bagian Fase 3 (beranda, katalog, pencarian, filter, urutan, pagination, detail produk, skeleton, keadaan kosong/galat, adapter mock) sebagai selesai, setengah jadi, atau belum ada; (d) tandai berkas yang tampak terpotong atau rusak serta dependensi baru di `package.json`; (e) usulkan rencana melanjutkan per sub-tahap (3a, 3b, 3c). Jangan menghapus atau menulis ulang pekerjaan yang sudah berjalan tanpa alasan yang saya setujui, dan jangan menjalankan perintah git yang mengubah repo. Tunggu persetujuan saya sebelum menulis kode.
 
 ### Fase 4: Keranjang dan ongkir
 

@@ -100,7 +100,7 @@ export default function HomePage() {
                 <span className="sm:hidden">Belanja cepat</span>
                 <span className="hidden sm:inline">Belanja Kebutuhan Harian</span>
               </h1>
-              {isMockData && (
+              {import.meta.env.DEV && isMockData && (
                 <Badge variant="amber" dot>
                   Data Contoh
                 </Badge>

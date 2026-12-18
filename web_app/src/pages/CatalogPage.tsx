@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PackageSearch, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchCategories, fetchProducts } from '../api/catalog';
 import { ApiError } from '../api/client';
 import { Pagination } from '../components/Pagination';
@@ -14,6 +14,11 @@ import { ErrorState } from '../components/ui/ErrorState';
 import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import type { ProductSort } from '../types/api';
+import {
+  countTotalPages,
+  parsePageParam,
+  resolveOutOfRangePage,
+} from '../utils/pagination';
 
 const PAGE_SIZE = 24;
 
@@ -31,10 +36,22 @@ function parseSort(raw: string | null): ProductSort {
   return 'terlaris';
 }
 
-function parsePage(raw: string | null): number {
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num < 1) return 1;
-  return num;
+function ProductGridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-4">
+      {Array.from({ length: 8 }, (_, idx) => (
+        <div
+          key={idx}
+          className="space-y-3 rounded-[12px] border border-line bg-white p-3"
+        >
+          <Skeleton className="aspect-square w-full" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function CatalogPage() {
@@ -45,7 +62,7 @@ export default function CatalogPage() {
   const kategori = searchParams.get('kategori') ?? '';
   const q = searchParams.get('q') ?? '';
   const urut = parseSort(searchParams.get('urut'));
-  const hal = parsePage(searchParams.get('hal'));
+  const hal = parsePageParam(searchParams.get('hal'));
 
   const [searchInput, setSearchInput] = useState(q);
 
@@ -78,16 +95,35 @@ export default function CatalogPage() {
   const categories = categoriesQuery.data?.items ?? [];
   const items = productsQuery.data?.items ?? [];
   const total = productsQuery.data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const clampedHal = Math.min(hal, totalPages);
+  const totalPages = countTotalPages(total, PAGE_SIZE);
   const isMockData = Boolean(
     productsQuery.data?.isMockData || categoriesQuery.data?.isMockData,
   );
 
+  // Koreksi halaman di luar rentang (bagian 4.7): respons berisi items kosong
+  // dengan total > 0 berarti nomor halaman melebihi halaman terakhir; URL
+  // diganti ke halaman terakhir tanpa menambah riwayat.
+  const outOfRangePage = resolveOutOfRangePage({
+    hal,
+    itemCount: items.length,
+    totalItems: total,
+    pageSize: PAGE_SIZE,
+  });
+
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (outOfRangePage === null) return;
+    const next = new URLSearchParams(searchParams);
+    if (outOfRangePage <= 1) next.delete('hal');
+    else next.set('hal', String(outOfRangePage));
+    navigate({ search: next.toString() }, { replace: true });
+  }, [outOfRangePage, searchParams, navigate]);
+
   // Prefetch halaman berikutnya saat idle (bagian 4.7)
   useEffect(() => {
-    if (clampedHal < totalPages) {
-      const nextPage = clampedHal + 1;
+    if (hal < totalPages) {
+      const nextPage = hal + 1;
       void queryClient.prefetchQuery({
         queryKey: ['catalog-products', { hal: nextPage, perHal: PAGE_SIZE, kategori, q, urut }],
         queryFn: () =>
@@ -100,7 +136,7 @@ export default function CatalogPage() {
           }),
       });
     }
-  }, [clampedHal, totalPages, kategori, q, urut, queryClient]);
+  }, [hal, totalPages, kategori, q, urut, queryClient]);
 
   const updateParams = (updates: Record<string, string | undefined>) => {
     const next = new URLSearchParams(searchParams);
@@ -167,7 +203,7 @@ export default function CatalogPage() {
           <h1 className="text-[20px] font-extrabold text-ink sm:text-[22px]">
             Katalog Produk
           </h1>
-          {isMockData && (
+          {import.meta.env.DEV && isMockData && (
             <Badge variant="amber" dot>
               Data Contoh
             </Badge>
@@ -324,19 +360,7 @@ export default function CatalogPage() {
           )}
 
           {productsQuery.isLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-4">
-              {Array.from({ length: 8 }, (_, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-3 rounded-[12px] border border-line bg-white p-3"
-                >
-                  <Skeleton className="aspect-square w-full" />
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              ))}
-            </div>
+            <ProductGridSkeleton />
           ) : productsQuery.isError ? (
             <ErrorState
               isNetworkError={
@@ -345,6 +369,8 @@ export default function CatalogPage() {
               }
               onRetry={() => productsQuery.refetch()}
             />
+          ) : outOfRangePage !== null ? (
+            <ProductGridSkeleton />
           ) : items.length === 0 ? (
             <EmptyState
               icon={
@@ -379,7 +405,7 @@ export default function CatalogPage() {
               </div>
 
               <Pagination
-                currentPage={clampedHal}
+                currentPage={hal}
                 totalItems={total}
                 pageSize={PAGE_SIZE}
                 onPageChange={handlePageChange}

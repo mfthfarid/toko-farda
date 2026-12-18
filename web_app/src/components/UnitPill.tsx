@@ -23,7 +23,7 @@ export function UnitPill({
       disabled={isDisabled}
       aria-pressed={selected}
       className={[
-        'inline-flex min-h-9 items-center justify-center rounded-full border px-3 text-[12px] font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        'inline-flex min-h-10 items-center justify-center rounded-full border px-3 text-[12px] font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
         outOfStock
           ? 'cursor-not-allowed border-line bg-ground text-mute line-through opacity-70'
           : selected

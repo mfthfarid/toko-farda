@@ -13,12 +13,11 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
+import type { Product } from '../types/api';
 import { cldUrl } from '../utils/cloudinary';
 
 export default function ProductDetailPage() {
   const { id = '' } = useParams();
-  const [selectedUnitId, setSelectedUnitId] = useState<string>('');
-  const [qty, setQty] = useState<number>(1);
 
   const productQuery = useQuery({
     queryKey: ['product-detail', id],
@@ -28,16 +27,6 @@ export default function ProductDetailPage() {
 
   const product = productQuery.data?.item;
   const isMockData = Boolean(productQuery.data?.isMockData);
-
-  useEffect(() => {
-    if (product) {
-      document.title = `${product.nama} — Toko Farda`;
-      const firstAvail =
-        product.satuan.find((u) => u.stok > 0) ?? product.satuan[0];
-      setSelectedUnitId(firstAvail?.id ?? '');
-      setQty(1);
-    }
-  }, [product]);
 
   if (productQuery.isLoading) {
     return (
@@ -80,8 +69,40 @@ export default function ProductDetailPage() {
     return <ErrorPage variant="404-product" />;
   }
 
+  return (
+    <ProductDetailContent
+      key={product.id}
+      product={product}
+      isMockData={isMockData}
+    />
+  );
+}
+
+/**
+ * Komponen isi diberi `key` berupa id produk sehingga state pilihan satuan
+ * dan jumlah terreset otomatis saat berpindah produk, tanpa setState di dalam
+ * effect (menghindari render beruntun).
+ */
+function ProductDetailContent({
+  product,
+  isMockData,
+}: {
+  product: Product;
+  isMockData: boolean;
+}) {
+  const [chosenUnitId, setChosenUnitId] = useState<string | null>(null);
+  const [qty, setQty] = useState<number>(1);
+
+  useEffect(() => {
+    document.title = `${product.nama} — Toko Farda`;
+  }, [product.nama]);
+
+  // Satuan efektif diturunkan saat render: pilihan pengguna bila ada,
+  // selain itu satuan pertama yang masih berstok.
   const activeUnit =
-    product.satuan.find((u) => u.id === selectedUnitId) ?? product.satuan[0];
+    product.satuan.find((u) => u.id === chosenUnitId) ??
+    product.satuan.find((u) => u.stok > 0) ??
+    product.satuan[0];
   const allOutOfStock = product.satuan.every((u) => u.stok <= 0);
   const currentStock = activeUnit?.stok ?? 0;
   const isOutOfStock = allOutOfStock || currentStock <= 0;
@@ -149,7 +170,7 @@ export default function ProductDetailPage() {
                 Stok Menipis
               </Badge>
             ) : null}
-            {isMockData && (
+            {import.meta.env.DEV && isMockData && (
               <Badge variant="amber" dot>
                 Data Contoh
               </Badge>
@@ -172,7 +193,7 @@ export default function ProductDetailPage() {
                     selected={unit.id === activeUnit?.id}
                     outOfStock={unit.stok <= 0}
                     onClick={() => {
-                      setSelectedUnitId(unit.id);
+                      setChosenUnitId(unit.id);
                       setQty(1);
                     }}
                   />

@@ -24,6 +24,8 @@ Baca dokumen berikut sebelum mengerjakan apa pun, sesuai urutan prioritas:
 - Patuhi anggaran performa (bagian 8.1) dan aturan animasi (bagian 8.2). Jangan menambah dependensi tanpa persetujuan.
 - Sebelum menyatakan selesai: jalankan lint, typecheck, test, dan build. **Jangan menggunakan browser dan jangan terhubung ke Chrome pengguna** (termasuk remote debugging); pengujian tampilan dilakukan pengguna secara manual. Sertakan daftar periksa manual singkat di laporan (halaman dan lebar 360px/1280px yang perlu dilihat).
 - Akses minimum: bekerja hanya di dalam folder proyek. Jangan meminta kredensial, akses ke akun pengguna, atau izin tambahan, dan jangan mengubah pengaturan sistem atau browser pengguna.
+- Jangan menonaktifkan aturan lint (`eslint-disable` dan sejenisnya) untuk meloloskan galat; perbaiki penyebabnya.
+- **Build produksi tidak boleh memuat adapter mock.** Setelah `npm run build`, folder `dist/` tidak boleh berisi berkas `mockAdapter*` maupun teks "Data Contoh".
 - **Jangan menjalankan perintah git yang mengubah repo atau terhubung ke remote**: commit, push, pull, fetch, checkout, branch, merge, rebase, reset, stash, dan sejenisnya. Pengguna mengelola git secara manual. Perintah baca-saja seperti `git status` dan `git diff` boleh.
 - Setelah fase selesai, laporkan ringkasan perubahan dan daftar berkas yang diubah agar pengguna dapat meninjau dan melakukan commit sendiri.
 
@@ -32,7 +34,7 @@ Baca dokumen berikut sebelum mengerjakan apa pun, sesuai urutan prioritas:
 Prioritas: `PRODUCT.md` > `DESIGN_HANDOFF.md` > skill. Jika saran sebuah skill bertentangan dengan dokumen, **ikuti dokumen**.
 
 - **Modern Web Guidance**: dipakai untuk fitur web, performa, dan aksesibilitas. Target Baseline proyek ini: Baseline Widely available.
-- **Impeccable**: hanya untuk menilai dan merapikan (`audit`, `critique`, `polish`, `normalize`, `document`). Jangan memakai `craft`, `shape`, `bolder`, `animate`, atau `colorize`, karena keputusan desain sudah tetap di `DESIGN_HANDOFF.md`.
+- **Impeccable**: hanya untuk menilai dan merapikan (`audit`, `critique`, `polish`, `normalize`, `document`). Jangan memakai `craft`, `shape`, `bolder`, `animate`, atau `colorize`, karena keputusan desain sudah tetap di `DESIGN_HANDOFF.md`. `audit` dan `critique` **hanya menghasilkan laporan**: jangan mengubah berkas, dan jangan mengikuti rekomendasi "langkah berikutnya" dari skill (colorize, animate, dan sejenisnya) tanpa persetujuan eksplisit. **Tidak ada mode gelap** pada rilis awal.
 - **CodeGraph**: boleh dipakai untuk menjelajah kode (hanya membaca).
 - **Anti-Slop**: sebagai filter teks dan komentar kode. Teks antarmuka tetap bahasa Indonesia sesuai `PRODUCT.md`.
 - **Taste**: tidak dipakai di proyek ini.

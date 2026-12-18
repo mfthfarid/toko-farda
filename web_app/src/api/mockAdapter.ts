@@ -183,8 +183,10 @@ export function fetchProductsMock(
 
   const total = filtered.length;
   const safePerHal = Math.max(1, perHal);
-  const totalPages = Math.max(1, Math.ceil(total / safePerHal));
-  const safeHal = Math.min(Math.max(1, hal), totalPages);
+  // Hanya batas bawah yang dibersihkan; halaman di atas total sengaja
+  // menghasilkan items kosong dengan total yang benar, meniru perilaku
+  // endpoint publik backend (bagian 4.7).
+  const safeHal = Math.max(1, hal);
   const start = (safeHal - 1) * safePerHal;
 
   return Promise.resolve({

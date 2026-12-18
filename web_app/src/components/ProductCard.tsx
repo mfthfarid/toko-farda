@@ -105,7 +105,7 @@ export function ProductCard({
   );
 
   const unitPills = product.satuan.length > 1 && (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {product.satuan.map((unit) => (
         <UnitPill
           key={unit.id}

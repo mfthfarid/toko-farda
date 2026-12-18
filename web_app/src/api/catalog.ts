@@ -6,16 +6,13 @@ import type {
 } from '../types/api';
 import { apiFetch } from './client';
 
-/**
- * Adapter mock hanya aktif di mode pengembangan (`import.meta.env.DEV`)
- * selama endpoint publik backend belum tersedia, dan dapat dimatikan via `VITE_USE_MOCK=false`.
- */
-export function isDevMockEnabled(): boolean {
-  return import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false';
-}
+// Adapter mock hanya aktif di mode pengembangan selama endpoint publik backend
+// belum tersedia, dan dapat dimatikan via `VITE_USE_MOCK=false`. Kondisi
+// `import.meta.env.DEV` ditulis langsung pada setiap percabangan (bukan lewat
+// fungsi) agar dynamic import ikut terpotong dari build produksi.
 
 export async function fetchCategories(): Promise<{ items: Category[]; isMockData?: boolean }> {
-  if (isDevMockEnabled()) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
     const { fetchCategoriesMock } = await import('./mockAdapter');
     return fetchCategoriesMock();
   }
@@ -26,7 +23,7 @@ export async function fetchCategories(): Promise<{ items: Category[]; isMockData
 export async function fetchProducts(
   params: ProductListParams = {},
 ): Promise<PaginatedResponse<Product>> {
-  if (isDevMockEnabled()) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
     const { fetchProductsMock } = await import('./mockAdapter');
     return fetchProductsMock(params);
   }
@@ -44,7 +41,7 @@ export async function fetchProducts(
 export async function fetchProductById(
   id: string,
 ): Promise<{ item: Product; isMockData?: boolean }> {
-  if (isDevMockEnabled()) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
     const { fetchProductByIdMock } = await import('./mockAdapter');
     return fetchProductByIdMock(id);
   }
