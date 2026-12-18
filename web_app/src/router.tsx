@@ -13,9 +13,9 @@ function lazyPlaceholder(title: string): ComponentType {
   );
 }
 
-const HomePage = lazyPlaceholder('Beranda');
-const CatalogPage = lazyPlaceholder('Katalog Produk');
-const ProductDetailPage = lazyPlaceholder('Detail Produk');
+const HomePage = lazy(() => import('./pages/HomePage'));
+const CatalogPage = lazy(() => import('./pages/CatalogPage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 const CartPage = lazyPlaceholder('Keranjang Belanja');
 const ShippingCheckPage = lazyPlaceholder('Cek Ongkir');
 const AuthPage = lazyPlaceholder('Masuk / Daftar');
@@ -25,6 +25,9 @@ const OrderSuccessPage = lazyPlaceholder('Pesanan Berhasil');
 const AccountPage = lazyPlaceholder('Akun Saya');
 const OrderHistoryPage = lazyPlaceholder('Riwayat Pesanan');
 const OrderDetailPage = lazyPlaceholder('Detail Pesanan');
+const DevComponentsPage = import.meta.env.DEV
+  ? lazy(() => import('./pages/DevComponentsPage'))
+  : null;
 
 export const router = createBrowserRouter([
   {
@@ -44,6 +47,9 @@ export const router = createBrowserRouter([
       { path: 'akun', element: <AccountPage /> },
       { path: 'akun/pesanan', element: <OrderHistoryPage /> },
       { path: 'akun/pesanan/:id', element: <OrderDetailPage /> },
+      ...(DevComponentsPage
+        ? [{ path: '_komponen', element: <DevComponentsPage /> }]
+        : []),
       { path: '403', element: <ErrorPage variant="403" /> },
       { path: '*', element: <ErrorPage variant="404" /> },
     ],

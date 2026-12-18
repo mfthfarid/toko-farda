@@ -1,5 +1,6 @@
 import { Search, ShoppingCart, User } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatRupiah } from '../../utils/currency';
 
 const DESKTOP_NAV = [
@@ -9,6 +10,44 @@ const DESKTOP_NAV = [
 ];
 
 export function Header() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [keyword, setKeyword] = useState(urlQuery);
+  const [hideMobileSearch, setHideMobileSearch] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    setKeyword(urlQuery);
+  }, [urlQuery]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      if (currentY <= 24) {
+        setHideMobileSearch(false);
+      } else if (currentY > lastScrollY.current + 12) {
+        setHideMobileSearch(true);
+      } else if (currentY < lastScrollY.current - 12) {
+        setHideMobileSearch(false);
+      }
+      lastScrollY.current = currentY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = keyword.trim();
+    if (trimmed) {
+      navigate(`/katalog?q=${encodeURIComponent(trimmed)}`);
+    } else {
+      navigate('/katalog');
+    }
+  };
+
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 py-3 sm:px-6 lg:h-[72px] lg:flex-row lg:items-center lg:gap-6 lg:px-10 lg:py-0">
@@ -56,14 +95,33 @@ export function Header() {
           ))}
         </nav>
 
-        <Link
-          to="/katalog"
-          aria-label="Cari produk di katalog"
-          className="flex min-h-11 flex-1 items-center gap-2.5 rounded-[10px] border border-line bg-ground px-3.5 text-[14px] text-mute hover:border-brand/40 lg:max-w-[360px] lg:ml-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        <form
+          role="search"
+          onSubmit={handleSearchSubmit}
+          className={[
+            'flex-1 lg:ml-auto lg:block lg:max-w-[360px]',
+            hideMobileSearch ? 'hidden lg:block' : 'block',
+          ].join(' ')}
         >
-          <Search className="h-4 w-4 shrink-0 text-mute" strokeWidth={2} aria-hidden="true" />
-          <span className="truncate">Cari produk di Toko Farda...</span>
-        </Link>
+          <label htmlFor="header-search-input" className="sr-only">
+            Cari produk di Toko Farda
+          </label>
+          <div className="relative flex items-center">
+            <Search
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-mute"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <input
+              id="header-search-input"
+              type="search"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Cari beras, minyak, telur..."
+              className="min-h-11 w-full rounded-[10px] border border-line bg-ground pl-10 pr-3.5 text-[14px] font-medium text-ink placeholder:text-mute focus:border-brand focus:bg-white focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/15"
+            />
+          </div>
+        </form>
 
         <div className="hidden items-center gap-2.5 lg:flex">
           <Link
