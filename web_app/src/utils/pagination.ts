@@ -74,3 +74,26 @@ export function resolveOutOfRangePage(params: {
   const totalPages = countTotalPages(totalItems, pageSize);
   return hal > totalPages ? totalPages : null;
 }
+
+export type CatalogListState = 'skeleton' | 'error' | 'empty' | 'content';
+
+/**
+ * Menentukan tampilan daftar katalog. Saat halaman di luar rentang sedang
+ * dikoreksi atau data yang ada masih placeholder, tampilkan skeleton; EmptyState
+ * hanya untuk data final (bukan placeholder) yang memang kosong.
+ */
+export function resolveCatalogListState(params: {
+  isLoading: boolean;
+  isError: boolean;
+  isPlaceholderData: boolean;
+  outOfRangePage: number | null;
+  itemCount: number;
+}): CatalogListState {
+  if (params.isLoading) return 'skeleton';
+  if (params.isError) return 'error';
+  if (params.outOfRangePage !== null) return 'skeleton';
+  if (params.itemCount === 0) {
+    return params.isPlaceholderData ? 'skeleton' : 'empty';
+  }
+  return 'content';
+}

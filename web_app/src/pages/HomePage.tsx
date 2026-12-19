@@ -8,10 +8,14 @@ import { Banner } from '../components/Banner';
 import { ProductCard } from '../components/ProductCard';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { ButtonLink } from '../components/ui/ButtonLink';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
+
+const HOME_GRID_SIZES =
+  '(min-width: 1280px) 288px, (min-width: 1024px) calc((100vw - 128px) / 4), calc((100vw - 80px) / 3)';
 
 export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('semua');
@@ -50,13 +54,10 @@ export default function HomePage() {
   return (
     <div className="space-y-6 lg:space-y-8">
       <Banner
+        headingLevel={1}
         title="Sembako Lengkap, Diantar Cepat ke Rumah"
         subtitle="Pilih kebutuhan harian, lihat stok dan harga satuan terbaru, atau cek ongkir sebelum masuk."
-        action={
-          <Link to="/katalog">
-            <Button>Mulai Belanja</Button>
-          </Link>
-        }
+        action={<ButtonLink to="/katalog">Mulai Belanja</ButtonLink>}
       />
 
       {/* Baris chip kategori */}
@@ -93,13 +94,13 @@ export default function HomePage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1
+              <h2
                 id="home-products-heading"
                 className="text-[18px] font-extrabold text-ink sm:text-[22px]"
               >
                 <span className="sm:hidden">Belanja cepat</span>
                 <span className="hidden sm:inline">Belanja Kebutuhan Harian</span>
-              </h1>
+              </h2>
               {import.meta.env.DEV && isMockData && (
                 <Badge variant="amber" dot>
                   Data Contoh
@@ -157,24 +158,27 @@ export default function HomePage() {
           <>
             {/* Mobile (< 640px): daftar baris "Belanja cepat" */}
             <div className="flex flex-col gap-3 sm:hidden">
-              {products.slice(0, 6).map((product) => (
+              {products.slice(0, 6).map((product, index) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   variant="row"
                   to={`/produk/${product.id}`}
+                  eager={index < 2}
                 />
               ))}
             </div>
 
             {/* Tablet & Desktop (>= 640px): grid 3-4 kolom */}
             <div className="hidden gap-4 sm:grid sm:grid-cols-3 lg:grid-cols-4">
-              {products.map((product) => (
+              {products.map((product, index) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   variant="grid"
                   to={`/produk/${product.id}`}
+                  eager={index < 2}
+                  sizes={HOME_GRID_SIZES}
                 />
               ))}
             </div>
@@ -195,9 +199,9 @@ export default function HomePage() {
             Lihat perkiraan tarif ke area Anda tanpa masuk akun
           </p>
         </div>
-        <Link to="/cek-ongkir" className="shrink-0">
-          <Button variant="secondary">Cek Ongkir</Button>
-        </Link>
+        <ButtonLink to="/cek-ongkir" variant="secondary" className="shrink-0">
+          Cek Ongkir
+        </ButtonLink>
       </section>
 
       {/* Footer ringkas */}
@@ -205,7 +209,7 @@ export default function HomePage() {
         <p>
           <strong className="font-bold text-ink">Toko Farda</strong> • Belanja kebutuhan harian lebih praktis
         </p>
-        <div className="flex items-center gap-5 font-semibold">
+        <div className="flex items-center gap-5 font-bold">
           <Link to="/katalog" className="hover:text-ink">
             Katalog
           </Link>

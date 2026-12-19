@@ -85,9 +85,9 @@ Tailwind v4 dengan plugin Vite (`@tailwindcss/vite`), tanpa `tailwind.config.js`
   --color-brand: #2563EB;
   --color-brand-soft: #EAF1FE;
   --color-accent: #F59E0B;
-  --color-accent-ink: #B45309;   /* teks di atas latar aksen lembut */
+  --color-accent-ink: #92400E;   /* teks di atas latar aksen lembut */
   --color-ink: #0F1B33;
-  --color-mute: #64708A;         /* periksa kontras >= 4.5:1 di atas ground */
+  --color-mute: #5A6580;         /* periksa kontras >= 4.5:1 di atas ground */
   --color-line: #E3E8F1;
   --color-ground: #F5F7FB;
   --color-danger: #DC2626;       /* teks/ikon bahaya, kontras AA di atas putih */
@@ -118,7 +118,7 @@ Pakai hanya subset latin. Pilih salah satu: versi variable (`@fontsource-variabl
 
 Tema: hanya terang. Pasang `<meta name="color-scheme" content="light">` di `index.html` dan `:root { color-scheme: light; }` di CSS. Jangan menambah variabel atau kelas mode gelap.
 
-Skala tipografi (px): 12 (badge, caption), 13 (label form, teks sekunder), 14 (isi, nama produk), 15-16 (harga, judul kartu), 17-22 (judul halaman), 28-34 (hero desktop). Bobot: 500 isi, 700 label dan nama produk, 800 judul dan harga.
+Skala tipografi (px): 12 (badge, caption), 13 (label form, teks sekunder), 14 (isi, nama produk), 15-16 (harga, judul kartu), 17-22 (judul halaman), 28-34 (hero desktop). Bobot: 500 isi, 700 label dan nama produk, 800 judul dan harga. Jangan memakai `font-semibold` (600): bobot itu tidak dimuat dan browser memetakannya ke 700, jadi tulis `font-medium` atau `font-bold` secara eksplisit.
 
 Spasi: kelipatan 4px. Padding halaman 16px di mobile, 24px di tablet, 40px di desktop. Kontainer maksimum 1280px, tengah.
 
@@ -401,7 +401,7 @@ Jika kelak ada kebutuhan yang tidak bisa dipenuhi CSS, tambahkan library secara 
 
 ## 9. Aksesibilitas dan kualitas
 
-- Kontras teks ≥ 4.5:1 (periksa `mute` di atas `brand-soft` dan `ground`).
+- Kontras teks ≥ 4,5:1. Nilai token sudah disesuaikan dari desain Lovable agar lolos pada latar bertint: `mute` #5A6580 (≥ 4,7:1 di atas `brand-soft`, `ground`, dan ujung gradient banner) dan `accent-ink` #92400E (± 6,3:1 di atas latar aksen lembut). Setiap warna teks baru diperiksa pada semua latar tempat ia dipakai.
 - Semua kontrol dapat dioperasikan keyboard; `focus-visible` jelas.
 - Setiap input punya `<label>`; galat dikaitkan dengan `aria-describedby`.
 - Tombol ikon punya `aria-label` berbahasa Indonesia (mis. "Hapus dari keranjang").
@@ -608,6 +608,8 @@ Audit Fase 0 menunjukkan `backend_api` perlu perubahan sebelum web dibuka untuk 
 Aturan jalur backend:
 
 - **Jangan mengubah kontrak endpoint yang dipakai `mobile_app`.** Tambahkan endpoint baru (mis. `/api/public/...` dan `/api/me/...`) dengan struktur respons sendiri.
+- **Default tolak.** Semua rute di grup `/api` yang terautentikasi bersifat khusus admin, kecuali dikecualikan secara eksplisit (`/api/users/me*` dan rute pelanggan di tahap berikutnya). Tidak boleh ada rute admin di luar grup admin, dan endpoint publik (`/api/public/...`) berada di luar grup terautentikasi. Tes keamanan **tidak** memakai daftar rute tulisan tangan: ia mengiterasi `router.Routes()`, sehingga setiap rute baru otomatis diuji (tanpa token harus 401, dengan token pelanggan harus 403).
+- **Tes skema.** Ada tes yang membandingkan model GORM dengan hasil migrasi SQL (`Migrator().HasColumn` pada database tes `_test`), supaya selisih skema ketahuan sebelum `AutoMigrate` dihapus dan di setiap perubahan berikutnya.
 - **Satu sumber skema.** Skema berubah hanya lewat berkas migrasi SQL (`golang-migrate`). `cmd/server/main.go` saat ini juga memanggil `AutoMigrate` untuk beberapa model; ia mengubah skema otomatis setiap server dinyalakan, termasuk bila server dinyalakan terhadap database utama. Pada B1, usulkan dan (setelah persetujuan) nonaktifkan `AutoMigrate` atau batasi agar tidak mengubah skema. Kolom dan tabel baru **tidak** boleh ditambahkan lewat `AutoMigrate`.
 - Migrasi menambah kolom `role` dengan nilai awal `admin` untuk semua pengguna yang sudah ada (semuanya staf toko), agar `mobile_app` tetap berjalan. Pendaftar baru dari web selalu `pelanggan`.
 - **Jangan mengaktifkan pendaftaran (`POST /auth/register`) sebelum B1 selesai.** Saat ini token pengguna mana pun dapat mengakses data admin dan POS.
@@ -615,10 +617,11 @@ Aturan jalur backend:
 
 Persiapan sebelum B1 (dilakukan pemilik toko, bukan agen):
 
-1. Cek jenis database yang dipakai backend (driver di `backend_api/go.mod`), lalu buat database **lokal kosong** dengan jenis yang sama.
+1. Cek jenis database yang dipakai backend (driver di `backend_api/go.mod`), lalu buat database **lokal kosong** dengan jenis yang sama dan collation yang sama dengan produksi (cek dengan `SELECT VERSION(), @@collation_database;` di kedua server).
 2. Pastikan `.env` di `backend_api/` hanya berisi kredensial lokal. Simpan kredensial produksi di luar folder proyek (mis. pengelola kata sandi) dan pastikan `.env` ada di `.gitignore`.
 3. Jalankan migrasi di database lokal. Bila perlu data uji, pulihkan salinan data produksi ke database lokal di laptop; jangan sebaliknya.
 4. Jika kredensial produksi sempat berada di `.env` yang bisa dibaca agen, pertimbangkan mengganti kata sandi database produksi setelah database lokal siap.
+5. Gladi bersih (opsional): pulihkan cadangan (dump SQL) produksi ke database lokal terpisah (mis. `toko_farda_salinan`) dan jalankan migrasi baru di sana lebih dulu. Simpan berkas dump **di luar folder proyek** dan jangan berikan ke agen, karena berisi data pengguna dan transaksi asli.
 
 | Tahap | Isi | Dibutuhkan oleh |
 |---|---|---|

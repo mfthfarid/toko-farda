@@ -6,6 +6,7 @@ export interface BannerProps {
   action?: ReactNode;
   icon?: ReactNode;
   className?: string;
+  headingLevel?: 1 | 2 | 3;
 }
 
 export function Banner({
@@ -14,7 +15,9 @@ export function Banner({
   action,
   icon,
   className = '',
+  headingLevel = 2,
 }: BannerProps) {
+  const Heading = `h${headingLevel}` as const;
   return (
     <section
       style={{ background: 'var(--gradient-banner)' }}
@@ -33,9 +36,9 @@ export function Banner({
             </div>
           )}
           <div className="min-w-0">
-            <h2 className="text-[18px] font-extrabold leading-6 text-ink sm:text-[22px] sm:leading-7">
+            <Heading className="text-[18px] font-extrabold leading-6 text-ink sm:text-[22px] sm:leading-7">
               {title}
-            </h2>
+            </Heading>
             {subtitle && (
               <p className="mt-1 text-[13px] leading-5 text-mute sm:text-[14px]">
                 {subtitle}

@@ -26,14 +26,14 @@ export function OrderSummary({
 
       <div className="flex items-center justify-between py-1">
         <span className="text-mute">Subtotal Produk ({itemCount} barang)</span>
-        <span className="font-semibold text-ink tabular-nums">
+        <span className="font-bold text-ink tabular-nums">
           {formatRupiah(subtotal)}
         </span>
       </div>
 
       <div className="flex items-center justify-between py-1">
         <span className="text-mute">{shippingLabel}</span>
-        <span className="font-semibold text-ink tabular-nums">
+        <span className="font-bold text-ink tabular-nums">
           {shippingFee === 0 ? 'Gratis' : formatRupiah(shippingFee)}
         </span>
       </div>

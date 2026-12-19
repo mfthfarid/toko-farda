@@ -189,7 +189,7 @@ export default function DevComponentsPage() {
       <SectionBlock title="5. QuantityStepper">
         <div className="flex flex-wrap items-center gap-6">
           <div className="space-y-1">
-            <p className="text-[12px] font-semibold text-mute">Mode Kartu (maks 5)</p>
+            <p className="text-[12px] font-bold text-mute">Mode Kartu (maks 5)</p>
             <QuantityStepper
               value={stepperCard}
               max={5}
@@ -198,7 +198,7 @@ export default function DevComponentsPage() {
             />
           </div>
           <div className="space-y-1">
-            <p className="text-[12px] font-semibold text-mute">Mode Keranjang (1 = minus nonaktif)</p>
+            <p className="text-[12px] font-bold text-mute">Mode Keranjang (1 = minus nonaktif)</p>
             <QuantityStepper
               value={stepperCart}
               max={2}
@@ -207,7 +207,7 @@ export default function DevComponentsPage() {
             />
           </div>
           <div className="space-y-1">
-            <p className="text-[12px] font-semibold text-mute">Nonaktif</p>
+            <p className="text-[12px] font-bold text-mute">Nonaktif</p>
             <QuantityStepper value={1} max={5} disabled onChange={() => {}} />
           </div>
         </div>

@@ -35,6 +35,6 @@ Prioritas: `PRODUCT.md` > `DESIGN_HANDOFF.md` > skill. Jika saran sebuah skill b
 
 - **Modern Web Guidance**: dipakai untuk fitur web, performa, dan aksesibilitas. Target Baseline proyek ini: Baseline Widely available.
 - **Impeccable**: hanya untuk menilai dan merapikan (`audit`, `critique`, `polish`, `normalize`, `document`). Jangan memakai `craft`, `shape`, `bolder`, `animate`, atau `colorize`, karena keputusan desain sudah tetap di `DESIGN_HANDOFF.md`. `audit` dan `critique` **hanya menghasilkan laporan**: jangan mengubah berkas, dan jangan mengikuti rekomendasi "langkah berikutnya" dari skill (colorize, animate, dan sejenisnya) tanpa persetujuan eksplisit. **Tidak ada mode gelap** pada rilis awal.
-- **CodeGraph**: boleh dipakai untuk menjelajah kode (hanya membaca).
+- **CodeGraph**: untuk pertanyaan struktur (siapa memanggil apa, alur sebuah fitur, dampak sebuah perubahan, daftar rute atau endpoint), gunakan `codegraph_explore` lebih dulu sebelum membaca berkas satu per satu, dan sebut nama berkas atau simbol dalam pertanyaannya. Anggap hasilnya sudah dibaca: jangan memverifikasi ulang dengan grep kecuali ada peringatan keusangan. Jika alat MCP tidak tersedia, pakai perintah terminal `codegraph explore "<pertanyaan>"` (hanya membaca). Untuk perubahan kecil pada satu berkas yang sudah jelas, tidak perlu.
 - **Anti-Slop**: sebagai filter teks dan komentar kode. Teks antarmuka tetap bahasa Indonesia sesuai `PRODUCT.md`.
 - **Taste**: tidak dipakai di proyek ini.

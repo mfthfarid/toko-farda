@@ -2,7 +2,7 @@ import { Package } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Product } from '../types/api';
-import { cldUrl } from '../utils/cloudinary';
+import { cldSrcSet, cldUrl } from '../utils/cloudinary';
 import { PriceText } from './PriceText';
 import { QuantityStepper } from './QuantityStepper';
 import { UnitPill } from './UnitPill';
@@ -19,7 +19,14 @@ export interface ProductCardProps {
   onSelectUnit?: (unitId: string) => void;
   onQuantityChange?: (unitId: string, nextQty: number) => void;
   to?: string;
+  eager?: boolean;
+  sizes?: string;
 }
+
+const GRID_WIDTHS = [160, 240, 360, 480, 640];
+const ROW_WIDTHS = [80, 160, 240];
+const DEFAULT_GRID_SIZES =
+  '(min-width: 1280px) 288px, (min-width: 1024px) calc((100vw - 128px) / 4), (min-width: 640px) calc((100vw - 80px) / 3), calc((100vw - 44px) / 2)';
 
 export function ProductCard({
   product,
@@ -29,6 +36,8 @@ export function ProductCard({
   onSelectUnit,
   onQuantityChange,
   to,
+  eager = false,
+  sizes,
 }: ProductCardProps) {
   const firstAvailable =
     product.satuan.find((u) => u.stok > 0) ?? product.satuan[0];
@@ -55,9 +64,15 @@ export function ProductCard({
     onQuantityChange?.(activeUnit.id, nextQty);
   };
 
-  const imageUrl = cldUrl(product.fotoThumbnailUrl ?? product.fotoUrl, {
+  const imageSource = product.fotoThumbnailUrl ?? product.fotoUrl;
+  const imageUrl = cldUrl(imageSource, {
     w: variant === 'grid' ? 360 : 160,
   });
+  const imageSrcSet = cldSrcSet(
+    imageSource,
+    variant === 'grid' ? GRID_WIDTHS : ROW_WIDTHS,
+  );
+  const imageSizes = sizes ?? (variant === 'grid' ? DEFAULT_GRID_SIZES : '80px');
 
   const stockBadge = allOutOfStock ? (
     <Badge variant="muted">Stok Habis</Badge>
@@ -77,10 +92,12 @@ export function ProductCard({
       {imageUrl ? (
         <img
           src={imageUrl}
+          srcSet={imageSrcSet}
+          sizes={imageSizes}
           alt={product.nama}
           width={variant === 'grid' ? 360 : 80}
           height={variant === 'grid' ? 360 : 80}
-          loading="lazy"
+          loading={eager ? 'eager' : 'lazy'}
           className="h-full w-full object-cover"
         />
       ) : (
@@ -92,12 +109,14 @@ export function ProductCard({
   );
 
   const titleEl = to ? (
-    <Link
-      to={to}
-      className="line-clamp-2 text-[14px] font-bold leading-5 text-ink hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-    >
-      {product.nama}
-    </Link>
+    <h3 className="line-clamp-2 text-[14px] font-bold leading-5 text-ink">
+      <Link
+        to={to}
+        className="hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        {product.nama}
+      </Link>
+    </h3>
   ) : (
     <h3 className="line-clamp-2 text-[14px] font-bold leading-5 text-ink">
       {product.nama}

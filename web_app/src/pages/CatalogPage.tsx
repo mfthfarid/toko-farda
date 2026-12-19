@@ -17,10 +17,13 @@ import type { ProductSort } from '../types/api';
 import {
   countTotalPages,
   parsePageParam,
+  resolveCatalogListState,
   resolveOutOfRangePage,
 } from '../utils/pagination';
 
 const PAGE_SIZE = 24;
+const CATALOG_GRID_SIZES =
+  '(min-width: 1280px) 222px, (min-width: 1024px) calc((100vw - 368px) / 3), (min-width: 640px) calc((100vw - 72px) / 3), calc((100vw - 44px) / 2)';
 
 const SORT_OPTIONS: Array<{ value: ProductSort; label: string }> = [
   { value: 'terlaris', label: 'Terlaris' },
@@ -110,6 +113,17 @@ export default function CatalogPage() {
     pageSize: PAGE_SIZE,
   });
 
+  const hasProductData =
+    productsQuery.isSuccess && productsQuery.data !== undefined;
+
+  const listState = resolveCatalogListState({
+    isLoading: productsQuery.isLoading,
+    isError: productsQuery.isError,
+    isPlaceholderData: Boolean(productsQuery.isPlaceholderData),
+    outOfRangePage,
+    itemCount: items.length,
+  });
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -122,8 +136,9 @@ export default function CatalogPage() {
 
   // Prefetch halaman berikutnya saat idle (bagian 4.7)
   useEffect(() => {
-    if (hal < totalPages) {
-      const nextPage = hal + 1;
+    if (hal >= totalPages) return;
+    const nextPage = hal + 1;
+    const runPrefetch = () => {
       void queryClient.prefetchQuery({
         queryKey: ['catalog-products', { hal: nextPage, perHal: PAGE_SIZE, kategori, q, urut }],
         queryFn: () =>
@@ -135,7 +150,15 @@ export default function CatalogPage() {
             urut,
           }),
       });
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(runPrefetch, { timeout: 2000 });
+      return () => window.cancelIdleCallback(idleId);
     }
+
+    const timeoutId = window.setTimeout(runPrefetch, 200);
+    return () => window.clearTimeout(timeoutId);
   }, [hal, totalPages, kategori, q, urut, queryClient]);
 
   const updateParams = (updates: Record<string, string | undefined>) => {
@@ -209,8 +232,8 @@ export default function CatalogPage() {
             </Badge>
           )}
         </div>
-        {!productsQuery.isLoading && (
-          <p className="text-[13px] font-semibold text-mute">
+        {hasProductData && (
+          <p className="text-[13px] font-bold text-mute">
             {total} produk tersedia
           </p>
         )}
@@ -279,8 +302,9 @@ export default function CatalogPage() {
                 <button
                   type="button"
                   onClick={() => handleCategoryChange('')}
+                  aria-pressed={!kategori}
                   className={[
-                    'flex min-h-10 w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                    'flex min-h-10 w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
                     !kategori
                       ? 'bg-brand-soft font-bold text-brand'
                       : 'text-ink hover:bg-ground',
@@ -296,8 +320,9 @@ export default function CatalogPage() {
                     <button
                       type="button"
                       onClick={() => handleCategoryChange(cat.id)}
+                      aria-pressed={isActive}
                       className={[
-                        'flex min-h-10 w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                        'flex min-h-10 w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
                         isActive
                           ? 'bg-brand-soft font-bold text-brand'
                           : 'text-ink hover:bg-ground',
@@ -333,7 +358,7 @@ export default function CatalogPage() {
         </aside>
 
         {/* Konten daftar produk */}
-        <div ref={listTopRef} className="min-w-0 flex-1 scroll-mt-24 space-y-4">
+        <div ref={listTopRef} className="min-w-0 flex-1 scroll-mt-32 space-y-4 lg:scroll-mt-24">
           {hasFilter && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-brand-soft px-4 py-2.5 text-[13px]">
               <p className="text-ink">
@@ -347,21 +372,23 @@ export default function CatalogPage() {
                     Pencarian: <strong>&ldquo;{q}&rdquo;</strong>{' '}
                   </span>
                 )}
-                <span className="text-mute">({total} produk)</span>
+                {hasProductData && (
+                  <span className="text-mute">({total} produk)</span>
+                )}
               </p>
               <button
                 type="button"
                 onClick={handleReset}
-                className="min-h-8 rounded-[8px] px-2 text-[13px] font-bold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="min-h-10 rounded-[8px] px-2 text-[13px] font-bold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 Reset
               </button>
             </div>
           )}
 
-          {productsQuery.isLoading ? (
+          {listState === 'skeleton' ? (
             <ProductGridSkeleton />
-          ) : productsQuery.isError ? (
+          ) : listState === 'error' ? (
             <ErrorState
               isNetworkError={
                 productsQuery.error instanceof ApiError &&
@@ -369,9 +396,7 @@ export default function CatalogPage() {
               }
               onRetry={() => productsQuery.refetch()}
             />
-          ) : outOfRangePage !== null ? (
-            <ProductGridSkeleton />
-          ) : items.length === 0 ? (
+          ) : listState === 'empty' ? (
             <EmptyState
               icon={
                 <PackageSearch className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
@@ -394,12 +419,14 @@ export default function CatalogPage() {
                   .filter(Boolean)
                   .join(' ')}
               >
-                {items.map((product) => (
+                {items.map((product, index) => (
                   <ProductCard
                     key={product.id}
                     product={product}
                     variant="grid"
                     to={`/produk/${product.id}`}
+                    eager={hal === 1 && index < 2}
+                    sizes={CATALOG_GRID_SIZES}
                   />
                 ))}
               </div>

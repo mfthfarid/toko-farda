@@ -1,6 +1,15 @@
+import { useEffect } from 'react';
 import { Link, isRouteErrorResponse, useRouteError } from 'react-router-dom';
 
 export type ErrorVariant = '404' | '404-product' | '404-order' | '403' | '500';
+
+const ERROR_TITLES: Record<ErrorVariant, string> = {
+  '404': 'Halaman Tidak Ditemukan — Toko Farda',
+  '404-product': 'Produk Tidak Ditemukan — Toko Farda',
+  '404-order': 'Pesanan Tidak Ditemukan — Toko Farda',
+  '403': 'Akses Ditolak — Toko Farda',
+  '500': 'Terjadi Kesalahan — Toko Farda',
+};
 
 interface ErrorPreset {
   code: string;
@@ -65,6 +74,10 @@ export interface ErrorPageProps {
 export function ErrorPage({ variant = '404' }: ErrorPageProps) {
   const preset = ERROR_PRESETS[variant];
   const isServerReload = variant === '500';
+
+  useEffect(() => {
+    document.title = ERROR_TITLES[variant];
+  }, [variant]);
 
   return (
     <section
