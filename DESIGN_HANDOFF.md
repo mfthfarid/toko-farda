@@ -608,6 +608,8 @@ Audit Fase 0 menunjukkan `backend_api` perlu perubahan sebelum web dibuka untuk 
 Aturan jalur backend:
 
 - **Jangan mengubah kontrak endpoint yang dipakai `mobile_app`.** Tambahkan endpoint baru (mis. `/api/public/...` dan `/api/me/...`) dengan struktur respons sendiri.
+- **Default tolak.** Semua rute di grup `/api` yang terautentikasi bersifat khusus admin, kecuali dikecualikan secara eksplisit (`/api/users/me*` dan rute pelanggan di tahap berikutnya). Tidak boleh ada rute admin di luar grup admin, dan endpoint publik (`/api/public/...`) berada di luar grup terautentikasi. Tes keamanan **tidak** memakai daftar rute tulisan tangan: ia mengiterasi `router.Routes()`, sehingga setiap rute baru otomatis diuji (tanpa token harus 401, dengan token pelanggan harus 403).
+- **Tes skema.** Ada tes yang membandingkan model GORM dengan hasil migrasi SQL (`Migrator().HasColumn` pada database tes `_test`), supaya selisih skema ketahuan sebelum `AutoMigrate` dihapus dan di setiap perubahan berikutnya.
 - **Satu sumber skema.** Skema berubah hanya lewat berkas migrasi SQL (`golang-migrate`). `cmd/server/main.go` saat ini juga memanggil `AutoMigrate` untuk beberapa model; ia mengubah skema otomatis setiap server dinyalakan, termasuk bila server dinyalakan terhadap database utama. Pada B1, usulkan dan (setelah persetujuan) nonaktifkan `AutoMigrate` atau batasi agar tidak mengubah skema. Kolom dan tabel baru **tidak** boleh ditambahkan lewat `AutoMigrate`.
 - Migrasi menambah kolom `role` dengan nilai awal `admin` untuk semua pengguna yang sudah ada (semuanya staf toko), agar `mobile_app` tetap berjalan. Pendaftar baru dari web selalu `pelanggan`.
 - **Jangan mengaktifkan pendaftaran (`POST /auth/register`) sebelum B1 selesai.** Saat ini token pengguna mana pun dapat mengakses data admin dan POS.
@@ -615,10 +617,11 @@ Aturan jalur backend:
 
 Persiapan sebelum B1 (dilakukan pemilik toko, bukan agen):
 
-1. Cek jenis database yang dipakai backend (driver di `backend_api/go.mod`), lalu buat database **lokal kosong** dengan jenis yang sama.
+1. Cek jenis database yang dipakai backend (driver di `backend_api/go.mod`), lalu buat database **lokal kosong** dengan jenis yang sama dan collation yang sama dengan produksi (cek dengan `SELECT VERSION(), @@collation_database;` di kedua server).
 2. Pastikan `.env` di `backend_api/` hanya berisi kredensial lokal. Simpan kredensial produksi di luar folder proyek (mis. pengelola kata sandi) dan pastikan `.env` ada di `.gitignore`.
 3. Jalankan migrasi di database lokal. Bila perlu data uji, pulihkan salinan data produksi ke database lokal di laptop; jangan sebaliknya.
 4. Jika kredensial produksi sempat berada di `.env` yang bisa dibaca agen, pertimbangkan mengganti kata sandi database produksi setelah database lokal siap.
+5. Gladi bersih (opsional): pulihkan cadangan (dump SQL) produksi ke database lokal terpisah (mis. `toko_farda_salinan`) dan jalankan migrasi baru di sana lebih dulu. Simpan berkas dump **di luar folder proyek** dan jangan berikan ke agen, karena berisi data pengguna dan transaksi asli.
 
 | Tahap | Isi | Dibutuhkan oleh |
 |---|---|---|

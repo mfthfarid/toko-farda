@@ -30,25 +30,32 @@ func SetupRouter() *gin.Engine {
 	protected := r.Group("/api")
 	protected.Use(middleware.AuthMiddleware())
 	{
-		productGroup := protected.Group("/products")
-		product.RegisterRoutes(productGroup)
-
-		prediction.RegisterRoutes(protected)
-		reorder.RegisterRoutes(protected)
-
-		stockHistoryHandler := stockhistory.NewHandler()
-		productGroup.GET("/:id/stock-history", stockHistoryHandler.GetHistory)
-
-		notification.RegisterRoutes(protected.Group("/notifications"))
-		category.RegisterRoutes(protected.Group("/categories"))
-		unit.RegisterRoutes(protected.Group("/units"))
-		supplier.RegisterRoutes(protected.Group("/suppliers"))
-		purchase.RegisterRoutes(protected.Group("/purchases"))
-		transaction.RegisterRoutes(protected.Group("/transactions"))
+		// Rute pengguna terautentikasi (/api/users/me*) dikecualikan dari middleware admin.
 		user.RegisterRoutes(protected.Group("/users"))
-		dashboard.RegisterRoutes(protected.Group("/dashboard"))
-		report.RegisterRoutes(protected.Group("/reports"))
-		adjustment.RegisterRoutes(protected.Group("/stock-adjustments"))
+
+		// Default-tolak: semua rute lain di bawah /api wajib memiliki peran admin.
+		admin := protected.Group("")
+		admin.Use(middleware.RequireRole(user.RoleAdmin))
+		{
+			productGroup := admin.Group("/products")
+			product.RegisterRoutes(productGroup)
+
+			prediction.RegisterRoutes(admin)
+			reorder.RegisterRoutes(admin)
+
+			stockHistoryHandler := stockhistory.NewHandler()
+			productGroup.GET("/:id/stock-history", stockHistoryHandler.GetHistory)
+
+			notification.RegisterRoutes(admin.Group("/notifications"))
+			category.RegisterRoutes(admin.Group("/categories"))
+			unit.RegisterRoutes(admin.Group("/units"))
+			supplier.RegisterRoutes(admin.Group("/suppliers"))
+			purchase.RegisterRoutes(admin.Group("/purchases"))
+			transaction.RegisterRoutes(admin.Group("/transactions"))
+			dashboard.RegisterRoutes(admin.Group("/dashboard"))
+			report.RegisterRoutes(admin.Group("/reports"))
+			adjustment.RegisterRoutes(admin.Group("/stock-adjustments"))
+		}
 	}
 
 	return r
