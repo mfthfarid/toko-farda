@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/reorder"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/shared/pushnotification"
 )
 
@@ -88,58 +87,47 @@ func formatProductList(names []string) string {
 	}
 }
 
-// safety stock, reorder point, dan stok menipis.
+type stockAlert struct {
+	title     string
+	body      string
+	notifType string
+}
+
+// buildStockAlerts menyusun notifikasi stok habis dan stok menipis.
+func buildStockAlerts(outOfStock, lowStock []string) []stockAlert {
+	var alerts []stockAlert
+	if len(outOfStock) > 0 {
+		alerts = append(alerts, stockAlert{
+			title:     "⛔ Stok Habis",
+			body:      fmt.Sprintf("Stok %s habis!", formatProductList(outOfStock)),
+			notifType: "stock_out",
+		})
+	}
+	if len(lowStock) > 0 {
+		alerts = append(alerts, stockAlert{
+			title:     "⚠️ Stok Menipis",
+			body:      fmt.Sprintf("Stok %s hampir habis.", formatProductList(lowStock)),
+			notifType: "stock_low",
+		})
+	}
+	return alerts
+}
+
+// CheckStockAndNotify mengirim notifikasi stok habis dan stok menipis.
 func (s *Service) CheckStockAndNotify() {
 	alertRepo := &StockAlertRepository{}
 
-	// 1. Stok habis
 	outOfStock, err := alertRepo.GetOutOfStock()
-	if err == nil && len(outOfStock) > 0 {
-		body := fmt.Sprintf(
-			"Stok %s habis!",
-			formatProductList(outOfStock),
-		)
-		s.Broadcast("⛔ Stok Habis", body, "stock_out")
+	if err != nil {
+		outOfStock = nil
+	}
+	lowStock, err := alertRepo.GetLowStock()
+	if err != nil {
+		lowStock = nil
 	}
 
-	// 2. Cek Reorder Point & Safety Stock berbasis Prediksi
-	reorderService := reorder.NewService()
-	safetyStockAlerts, reorderPointAlerts, checkedIDs, _ := reorderService.GetAllReorderAlerts()
-
-	// Notifikasi masuk zona Safety Stock (Kritis - buffer stock terpakai)
-	if len(safetyStockAlerts) > 0 {
-		var names []string
-		for _, a := range safetyStockAlerts {
-			names = append(names, a.ProductName)
-		}
-		body := fmt.Sprintf(
-			"Stok %s telah menyentuh batas aman (safety stock). Segera lakukan pemesanan ulang!",
-			formatProductList(names),
-		)
-		s.Broadcast("🚨 Kritis: Masuk Safety Stock", body, "safety_stock")
-	}
-
-	// Notifikasi mencapai Reorder Point (Waktunya pesan kembali)
-	if len(reorderPointAlerts) > 0 {
-		var names []string
-		for _, a := range reorderPointAlerts {
-			names = append(names, a.ProductName)
-		}
-		body := fmt.Sprintf(
-			"Stok %s telah mencapai Reorder Point. Waktunya memesan kembali ke supplier!",
-			formatProductList(names),
-		)
-		s.Broadcast("📦 Waktunya Reorder (ROP)", body, "reorder_point")
-	}
-
-	// 3. Stok menipis konvensional (khusus produk yang BELUM punya data prediksi)
-	lowStock, err := alertRepo.GetLowStockExcluding(checkedIDs)
-	if err == nil && len(lowStock) > 0 {
-		body := fmt.Sprintf(
-			"Stok %s hampir habis.",
-			formatProductList(lowStock),
-		)
-		s.Broadcast("⚠️ Stok Menipis", body, "stock_low")
+	for _, alert := range buildStockAlerts(outOfStock, lowStock) {
+		s.Broadcast(alert.title, alert.body, alert.notifType)
 	}
 }
 

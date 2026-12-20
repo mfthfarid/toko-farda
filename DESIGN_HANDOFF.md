@@ -609,11 +609,25 @@ Aturan jalur backend:
 
 - **Jangan mengubah kontrak endpoint yang dipakai `mobile_app`.** Tambahkan endpoint baru (mis. `/api/public/...` dan `/api/me/...`) dengan struktur respons sendiri.
 - **Default tolak.** Semua rute di grup `/api` yang terautentikasi bersifat khusus admin, kecuali dikecualikan secara eksplisit (`/api/users/me*` dan rute pelanggan di tahap berikutnya). Tidak boleh ada rute admin di luar grup admin, dan endpoint publik (`/api/public/...`) berada di luar grup terautentikasi. Tes keamanan **tidak** memakai daftar rute tulisan tangan: ia mengiterasi `router.Routes()`, sehingga setiap rute baru otomatis diuji (tanpa token harus 401, dengan token pelanggan harus 403).
-- **Tes skema.** Ada tes yang membandingkan model GORM dengan hasil migrasi SQL (`Migrator().HasColumn` pada database tes `_test`), supaya selisih skema ketahuan sebelum `AutoMigrate` dihapus dan di setiap perubahan berikutnya.
+- **Tes skema.** Ada tes yang membandingkan model GORM dengan hasil migrasi SQL (`Migrator().HasColumn` pada database tes `_test`), supaya selisih skema ketahuan sebelum `AutoMigrate` dihapus dan di setiap perubahan berikutnya. Jalankan tes yang bergantung pada database dengan `go test -count=1 ./...`, karena hasil tes yang di-cache Go tidak memeriksa ulang isi database.
 - **Satu sumber skema.** Skema berubah hanya lewat berkas migrasi SQL (`golang-migrate`). `cmd/server/main.go` saat ini juga memanggil `AutoMigrate` untuk beberapa model; ia mengubah skema otomatis setiap server dinyalakan, termasuk bila server dinyalakan terhadap database utama. Pada B1, usulkan dan (setelah persetujuan) nonaktifkan `AutoMigrate` atau batasi agar tidak mengubah skema. Kolom dan tabel baru **tidak** boleh ditambahkan lewat `AutoMigrate`.
 - Migrasi menambah kolom `role` dengan nilai awal `admin` untuk semua pengguna yang sudah ada (semuanya staf toko), agar `mobile_app` tetap berjalan. Pendaftar baru dari web selalu `pelanggan`.
 - **Jangan mengaktifkan pendaftaran (`POST /auth/register`) sebelum B1 selesai.** Saat ini token pengguna mana pun dapat mengakses data admin dan POS.
 - Jelaskan migrasi dan dampaknya ke `mobile_app` **sebelum** menulis kode. **Jangan menyentuh database utama/produksi**: berkas migrasi boleh dibuat dan dijalankan hanya di database lokal, dan minta pengguna mengonfirmasi bahwa targetnya database lokal sebelum menjalankan migrasi atau seed, dan jangan menampilkan isi `.env` di jawaban. Setiap tahap disertai tes otomatis.
+
+Menjalankan tes backend (dilakukan pemilik toko, di PowerShell yang terpisah dari terminal agen):
+
+```powershell
+cd backend_api
+$env:TEST_DB_HOST = "127.0.0.1"
+$env:TEST_DB_PORT = "3306"
+$env:TEST_DB_USER = "root"
+$env:TEST_DB_NAME = "toko_farda_test"
+go test -count=1 -v ./...
+Remove-Item Env:TEST_DB_*
+```
+
+Tidak ada berkas konfigurasi: tes membaca variabel lingkungan `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASS` (hanya bila `root` berkata sandi), dan `TEST_DB_NAME`. Pengaman menolak host non-lokal dan nama database yang tidak berakhiran `_test`. Variabel hanya berlaku di sesi PowerShell itu. Hapus setelah selesai agar proses lain yang dijalankan dari terminal yang sama (mis. agen) tidak mewarisinya. Pada keluaran tes, `--- SKIP` berarti variabel belum terbaca.
 
 Persiapan sebelum B1 (dilakukan pemilik toko, bukan agen):
 
@@ -626,11 +640,13 @@ Persiapan sebelum B1 (dilakukan pemilik toko, bukan agen):
 | Tahap | Isi | Dibutuhkan oleh |
 |---|---|---|
 | B1 | **Role dan otorisasi.** Kolom `role` (`admin` atau `pelanggan`), middleware peran di semua endpoint admin/POS (daftar lengkap ada di hasil audit Fase 0). `/api/transactions*` dibatasi admin. Tes: token pelanggan ke endpoint admin harus 403. | Semua (prasyarat keamanan) |
-| B2 | **Katalog publik.** `GET /api/public/products` (`hal`, `per_hal`, `q`, `kategori`, `urut`; respons `{ items, total }`), `/api/public/products/:id`, `/api/public/categories`. Struktur respons publik tanpa `barcode`, harga modal, atau field internal; hanya satuan aktif; `stok` per satuan **dihitung server** (pembulatan ke bawah dari stok dasar dibagi konversi satuan); kolom `description` produk. | Fase 3 |
+| B2 | **Katalog publik.** `GET /api/public/products` (`hal`, `per_hal`, `q`, `kategori`, `urut`; respons `{ items, total }`), `/api/public/products/:id`, `/api/public/categories`. Struktur respons publik tanpa `barcode`, harga modal, atau field internal; hanya satuan aktif; `stok` per satuan **dihitung server** (pembulatan ke bawah dari stok dasar dibagi konversi satuan); kolom `description` produk. Ikuti kontrak yang sudah dipakai web (`web_app/src/types/api.ts`, `api/catalog.ts`, `api/mockAdapter.ts`): nama parameter, nilai `urut`, dan bentuk respons. Selisih yang tidak bisa dipenuhi backend dilaporkan, bukan dikarang. | Fase 3 |
 | B3 | **Auth untuk web.** Kolom `phone` unik, `POST /auth/register` (peran `pelanggan`, abaikan `role` dari body), login dengan nomor WhatsApp atau email, cookie `HttpOnly; Secure; SameSite=Lax` plus perlindungan CSRF untuk web (Bearer tetap untuk mobile), logout, CORS allowlist atau same-origin. | Fase 5 |
 | B4 | **Perbaikan keamanan auth.** Pesan lupa sandi tidak membocorkan email terdaftar, OTP memakai `crypto/rand`, rate limiting untuk login, daftar, lupa sandi, reset, dan estimasi ongkir. | Fase 5, Fase 9 |
 | B5 | **Wilayah dan ongkir.** Tabel wilayah empat tingkat (provinsi, kota/kabupaten, kecamatan, desa/kelurahan) memakai data lama milik pemilik toko (lihat "Data wilayah" di bawah), endpoint wilayah berjenjang publik, tabel aturan ongkir per wilayah (diatur admin dari `mobile_app`, aturan paling spesifik menang), dan endpoint estimasi publik. Keputusan sudah final (bagian 12.1). | Fase 4 |
-| B6 | **Pesanan pelanggan.** Tabel pesanan (`user_id`, alamat, ambil/antar, ongkir, metode bayar, status, kunci idempotensi), endpoint `/api/me/orders*` dengan pemeriksaan kepemilikan (404 bila bukan milik pengguna), hitung ulang harga, stok, ongkir, dan total di server, pengurangan stok transaksional, alamat tersimpan, serta konfigurasi toko dan metode bayar. Termasuk alur QRIS statis dengan konfirmasi manual (gambar QR dari pengaturan toko; admin mengonfirmasi pembayaran dari `mobile_app`). | Fase 6, 7 |
+| B6 | **Pesanan pelanggan.** Tabel pesanan (`user_id`, alamat, ambil/antar, ongkir, metode bayar, status, kunci idempotensi), endpoint `/api/me/orders*` dengan pemeriksaan kepemilikan (404 bila bukan milik pengguna), hitung ulang harga, stok, ongkir, dan total di server, pengurangan stok transaksional, alamat tersimpan, serta konfigurasi toko dan metode bayar. Termasuk alur QRIS statis dengan konfirmasi manual (gambar QR dari pengaturan toko; admin mengonfirmasi pembayaran dari `mobile_app`). Termasuk endpoint admin untuk daftar dan ubah status pesanan, serta notifikasi push "Pesanan Masuk" dan "Pembayaran Perlu Dikonfirmasi" memakai infrastruktur notifikasi yang sudah ada (`fcm_tokens`, `notifications`, paket push), hanya ke token milik pengguna berperan admin dan dengan isi push tanpa alamat atau nomor telepon pembeli. | Fase 6, 7 |
+| B7a | **Matikan pekerjaan latar prediksi** (kecil dan aman; dikerjakan bersama penghapusan `AutoMigrate`, sebelum rilis B1). Hapus `runWeeklyPipeline` dari `scheduler.go`; pertahankan cron harian cek stok tetapi buang bagian reorder (tersisa `stock_out` dan `stock_low`); hapus `reorder.EnsureSeedParams()` dari `main.go`; hentikan pemanggilan `reorder.CalculateAll()` di dashboard dan isi `predicted_stockout_count` dan `reorder_needed_count` dengan 0 agar kontrak `mobile_app` tetap sama. Rute, paket, dan tabel tidak disentuh. | Sebelum rilis B1 |
+| B7b | **Hapus fitur prediksi** (setelah M1, sebelum deploy ke STB). Hapus paket `prediction` dan `reorder`, `cmd/import-sales`, rute terkait, dependensi `excelize` (`go mod tidy`), kolom `products.is_prediction_enabled`, dan tabel `predictions`, `reorder_params`, `historical_sales` lewat migrasi baru (backup dan ekspor `historical_sales` lebih dulu; jangan mengubah migrasi lama). **Pertahankan** `robfig/cron`, `fcm_tokens`, `notifications`, paket push, dan `suppliers.lead_time_days`. | Deploy ke STB |
 
 ### Data wilayah (untuk B5)
 
@@ -672,6 +688,17 @@ Aturan:
 Prompt per tahap (ganti `B1` sesuai tahap):
 
 > Kerjakan hanya tahap B1 di "Jalur backend" `DESIGN_HANDOFF.md`, mengikuti aturannya dan bagian 10. Jangan mengubah kontrak endpoint yang dipakai `mobile_app`. Mulai dengan menjelaskan rencana, migrasi, dan dampaknya ke `mobile_app`, lalu tunggu persetujuan saya sebelum menulis kode. Sertakan tes otomatis, jangan menyentuh database utama/produksi (migrasi hanya di database lokal), dan jangan menjalankan perintah git.
+
+### Jalur mobile (`mobile_app`, React Native CLI)
+
+Web storefront membutuhkan sisi admin di aplikasi mobile. Tahap M dikerjakan di sesi terpisah dari tahap B, dengan persetujuan eksplisit, dan **tidak boleh mengubah backend**. Pengujian di perangkat atau emulator dilakukan pemilik toko.
+
+| Tahap | Isi | Dibutuhkan oleh |
+|---|---|---|
+| M1 | Bersihkan fitur prediksi: `PrediksiTab`, `PrediksiStack`, `predictionService.ts`, banner prediksi di `DashboardScreen`, dan prefill di `TambahPembelianScreen`. | B7b |
+| M2 | **Pesanan online**: daftar, detail, ubah status, konfirmasi pembayaran (QRIS dan COD), serta penanganan notifikasi push (mengetuk notifikasi membuka detail pesanan). | B6, Fase 6 dan 7 |
+| M3 | **Aturan ongkir per wilayah**: kelola aturan (pilih wilayah berjenjang, tarif, gratis, keterangan). | B5, Fase 4 |
+| M4 | **Pengaturan toko**: unggah gambar QRIS, alamat, jam buka, nomor WhatsApp toko, dan metode pembayaran aktif. | B6, kartu toko fisik |
 
 ---
 
