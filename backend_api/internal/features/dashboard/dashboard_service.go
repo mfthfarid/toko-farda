@@ -1,7 +1,5 @@
 package dashboard
 
-import "github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/reorder"
-
 type DashboardService struct {
 	repo *DashboardRepository
 }
@@ -46,17 +44,6 @@ func (s *DashboardService) GetSummary() (*DashboardSummary, error) {
 		return nil, err
 	}
 
-	reorderItems, err := reorder.NewService().CalculateAll()
-	if err != nil {
-		return nil, err
-	}
-	reorderNeeded := 0
-	for _, it := range reorderItems {
-		if it.Status == "below_rop" {
-			reorderNeeded++
-		}
-	}
-
 	return &DashboardSummary{
 		TotalSalesToday:        totalSales,
 		TotalTransactionsToday: totalTransactions,
@@ -65,7 +52,7 @@ func (s *DashboardService) GetSummary() (*DashboardSummary, error) {
 		LowStockCount:          lowStockCount,
 		LowStockProducts:       lowStock,
 		TopSellingProducts:     topSelling,
-		PredictedStockoutCount: reorderNeeded,
-		ReorderNeededCount:     reorderNeeded,
+		PredictedStockoutCount: 0,
+		ReorderNeededCount:     0,
 	}, nil
 }

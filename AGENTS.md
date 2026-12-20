@@ -10,7 +10,7 @@ Baca dokumen berikut sebelum mengerjakan apa pun, sesuai urutan prioritas:
 
 - `web_app/`: React 19 + Vite + TypeScript + Tailwind v4 (target pekerjaan).
 - `backend_api/`: Go. Sumber kebenaran data dan aturan bisnis.
-- `mobile_app/`: React Native CLI. **Jangan diubah.**
+- `mobile_app/`: React Native CLI. **Jangan diubah**, kecuali pada tahap M di `DESIGN_HANDOFF.md` dan dengan persetujuan eksplisit.
 
 ## Aturan
 

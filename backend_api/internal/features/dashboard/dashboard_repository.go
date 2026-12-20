@@ -63,19 +63,3 @@ func (r *DashboardRepository) GetTopSellingProducts(limit int) ([]TopSellingProd
 		Scan(&results).Error
 	return results, err
 }
-
-// menghitung berapa produk yang butuh restok.
-func (r *DashboardRepository) GetPredictedStockoutCount() (int, error) {
-	var count int64
-	err := config.DB.Raw(`
-		SELECT COUNT(*) FROM (
-			SELECT pred.product_id
-			FROM predictions pred
-			JOIN products prod ON prod.id = pred.product_id
-			WHERE pred.prediction_date >= CURDATE()
-			GROUP BY pred.product_id, prod.stock
-			HAVING SUM(pred.predicted_quantity) > prod.stock
-		) as at_risk
-	`).Scan(&count).Error
-	return int(count), err
-}
