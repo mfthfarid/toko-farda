@@ -13,6 +13,10 @@ import (
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/user"
 )
 
+func isPublicRoute(path string) bool {
+	return path == "/api/public" || strings.HasPrefix(path, "/api/public/")
+}
+
 func isCustomerAllowedRoute(path string) bool {
 	return path == "/api/users/me" || strings.HasPrefix(path, "/api/users/me/")
 }
@@ -60,6 +64,9 @@ func TestRouterDefaultDeny(t *testing.T) {
 		}
 
 		if !strings.HasPrefix(route.Path, "/api") {
+			continue
+		}
+		if isPublicRoute(route.Path) {
 			continue
 		}
 		if isCustomerAllowedRoute(route.Path) {

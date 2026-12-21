@@ -1,0 +1,177 @@
+package publiccatalog
+
+import (
+	"errors"
+	"strconv"
+	"time"
+
+	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/core/config"
+	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/product"
+	"gorm.io/gorm"
+)
+
+var ErrNotFound = errors.New("produk tidak ditemukan")
+
+type Repository interface {
+	ListCategories() ([]CategoryDTO, error)
+	ListProducts(q ProductListQuery) ([]product.Product, int64, error)
+	GetProductByID(id uint) (*product.Product, error)
+}
+
+type gormRepository struct{}
+
+func NewGormRepository() Repository {
+	return &gormRepository{}
+}
+
+const activePricedUnitExistsSQL = `EXISTS (
+	SELECT 1 FROM product_units pu
+	WHERE pu.product_id = p.id
+	  AND pu.is_active = 1
+	  AND pu.sell_price IS NOT NULL
+)`
+
+const displayUnitPriceSQL = `COALESCE(
+	(SELECT pu.sell_price FROM product_units pu
+	 WHERE pu.product_id = p.id
+	   AND pu.is_active = 1
+	   AND pu.sell_price IS NOT NULL
+	   AND pu.conversion_to_base > 0
+	   AND p.stock >= pu.conversion_to_base
+	 ORDER BY pu.id ASC
+	 LIMIT 1),
+	(SELECT pu.sell_price FROM product_units pu
+	 WHERE pu.product_id = p.id
+	   AND pu.is_active = 1
+	   AND pu.sell_price IS NOT NULL
+	 ORDER BY pu.id ASC
+	 LIMIT 1)
+)`
+
+const terlarisJoinSQL = `LEFT JOIN (
+	SELECT ti.product_id, COUNT(DISTINCT ti.transaction_id) AS tx_count
+	FROM transaction_items ti
+	INNER JOIN transactions t ON t.id = ti.transaction_id
+	WHERE t.transaction_date >= ?
+	GROUP BY ti.product_id
+) sales ON sales.product_id = p.id`
+
+type categoryRow struct {
+	ID           uint
+	Name         string
+	ProductCount int64
+}
+
+func (r *gormRepository) ListCategories() ([]CategoryDTO, error) {
+	var rows []categoryRow
+	err := config.DB.
+		Table("categories AS c").
+		Select("c.id, c.name, COUNT(DISTINCT p.id) AS product_count").
+		Joins(`LEFT JOIN products p ON p.id_kategori = c.id
+			AND p.deleted_at IS NULL
+			AND EXISTS (
+				SELECT 1 FROM product_units pu
+				WHERE pu.product_id = p.id
+				  AND pu.is_active = 1
+				  AND pu.sell_price IS NOT NULL
+			)`).
+		Group("c.id, c.name").
+		Order("c.name ASC, c.id ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]CategoryDTO, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, CategoryDTO{
+			ID:           strconv.FormatUint(uint64(row.ID), 10),
+			Nama:         row.Name,
+			JumlahProduk: row.ProductCount,
+		})
+	}
+	return items, nil
+}
+
+func (r *gormRepository) buildBaseProductQuery(q ProductListQuery) *gorm.DB {
+	db := config.DB.
+		Table("products AS p").
+		Where("p.deleted_at IS NULL").
+		Where(activePricedUnitExistsSQL)
+
+	if q.CategoryID != nil {
+		db = db.Where("p.id_kategori = ?", *q.CategoryID)
+	}
+	if q.Query != "" {
+		// Keputusan pemilik toko: pencarian q hanya pada nama produk, bukan deskripsi.
+		pattern := "%" + escapeLikePattern(q.Query) + "%"
+		db = db.Where("p.name LIKE ? ESCAPE '\\\\'", pattern)
+	}
+	return db
+}
+
+func preloadPublicUnits(db *gorm.DB) *gorm.DB {
+	return db.
+		Preload("Kategori").
+		Preload("Units", func(tx *gorm.DB) *gorm.DB {
+			return tx.
+				Where("is_active = ? AND sell_price IS NOT NULL", true).
+				Order("id ASC")
+		}).
+		Preload("Units.Unit")
+}
+
+func (r *gormRepository) ListProducts(q ProductListQuery) ([]product.Product, int64, error) {
+	var total int64
+	if err := r.buildBaseProductQuery(q).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (q.Page - 1) * q.PerPage
+	if total == 0 || int64(offset) >= total {
+		return []product.Product{}, total, nil
+	}
+
+	listDB := r.buildBaseProductQuery(q).Select("p.*")
+	switch q.Sort {
+	case SortTermurah:
+		listDB = listDB.Order(displayUnitPriceSQL + " ASC, p.id DESC")
+	case SortTermahal:
+		listDB = listDB.Order(displayUnitPriceSQL + " DESC, p.id DESC")
+	case SortTerbaru:
+		listDB = listDB.Order("p.id DESC")
+	default:
+		cutoff := time.Now().AddDate(0, 0, -30)
+		listDB = listDB.
+			Joins(terlarisJoinSQL, cutoff).
+			Order("COALESCE(sales.tx_count, 0) DESC, p.id DESC")
+	}
+
+	var products []product.Product
+	err := preloadPublicUnits(listDB).
+		Limit(q.PerPage).
+		Offset(offset).
+		Find(&products).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	return products, total, nil
+}
+
+func (r *gormRepository) GetProductByID(id uint) (*product.Product, error) {
+	var p product.Product
+	err := preloadPublicUnits(
+		config.DB.
+			Table("products AS p").
+			Select("p.*").
+			Where("p.id = ? AND p.deleted_at IS NULL", id).
+			Where(activePricedUnitExistsSQL),
+	).First(&p).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &p, nil
+}
