@@ -10,6 +10,7 @@ import (
 type Product struct {
 	ID                uint               `json:"id" gorm:"primaryKey"`
 	Name              string             `json:"name" gorm:"type:varchar(100);not null"`
+	Description       *string            `json:"-" gorm:"type:text"`
 	PhotoURL          *string            `json:"photo_url" gorm:"type:varchar(255)"`
 	PhotoThumbnailURL *string            `json:"photo_thumbnail_url" gorm:"-"`
 	PhotoDetailURL    *string            `json:"photo_detail_url" gorm:"-"`

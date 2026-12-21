@@ -9,6 +9,7 @@ import (
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/notification"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/prediction"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/product"
+	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/publiccatalog"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/purchase"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/reorder"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/report"
@@ -26,6 +27,9 @@ func SetupRouter() *gin.Engine {
 	r.Use(middleware.CORSMiddleware())
 
 	auth.RegisterRoutes(r)
+
+	// Endpoint katalog publik berada di luar grup terautentikasi.
+	publiccatalog.RegisterRoutes(r.Group("/api/public"))
 
 	protected := r.Group("/api")
 	protected.Use(middleware.AuthMiddleware())
