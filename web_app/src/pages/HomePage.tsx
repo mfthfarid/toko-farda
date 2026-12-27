@@ -40,7 +40,9 @@ export default function HomePage() {
       }),
   });
 
-  const categories = categoriesQuery.data?.items ?? [];
+  const categories = (categoriesQuery.data?.items ?? []).filter(
+    (cat) => cat.jumlahProduk > 0,
+  );
   const products = productsQuery.data?.items ?? [];
   const isMockData = Boolean(
     productsQuery.data?.isMockData || categoriesQuery.data?.isMockData,

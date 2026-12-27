@@ -17,8 +17,8 @@ const BASE_PRODUCTS: Product[] = [
     kategoriId: 'sembako',
     kategoriNama: 'Sembako & Beras',
     satuan: [
-      { id: 'u-1a', label: '5 kg', harga: 68500, stok: 12, isBaseUnit: true },
-      { id: 'u-1b', label: '10 kg', harga: 135000, stok: 6 },
+      { id: 'u-1a', label: '5 kg', harga: 68500, stok: 12, menipis: false, isBaseUnit: true },
+      { id: 'u-1b', label: '10 kg', harga: 135000, stok: 6, menipis: false, isBaseUnit: false },
     ],
   },
   {
@@ -28,8 +28,8 @@ const BASE_PRODUCTS: Product[] = [
     kategoriId: 'telur-daging',
     kategoriNama: 'Telur & Daging',
     satuan: [
-      { id: 'u-2a', label: '1 kg', harga: 28000, stok: 20, isBaseUnit: true },
-      { id: 'u-2b', label: '500 gr', harga: 14500, stok: 40 },
+      { id: 'u-2a', label: '1 kg', harga: 28000, stok: 20, menipis: false, isBaseUnit: true },
+      { id: 'u-2b', label: '500 gr', harga: 14500, stok: 40, menipis: false, isBaseUnit: false },
     ],
   },
   {
@@ -38,7 +38,7 @@ const BASE_PRODUCTS: Product[] = [
     deskripsi: 'Minyak goreng kelapa sawit kemasan pouch 2 liter.',
     kategoriId: 'minyak-bumbu',
     kategoriNama: 'Minyak & Bumbu',
-    satuan: [{ id: 'u-3a', label: 'pouch', harga: 34000, stok: 3, isBaseUnit: true }],
+    satuan: [{ id: 'u-3a', label: 'pouch', harga: 34000, stok: 3, menipis: true, isBaseUnit: true }],
   },
   {
     id: 'prod-4',
@@ -46,7 +46,7 @@ const BASE_PRODUCTS: Product[] = [
     deskripsi: 'Gula pasir kristal putih kemasan 1 kg.',
     kategoriId: 'sembako',
     kategoriNama: 'Sembako & Beras',
-    satuan: [{ id: 'u-4a', label: 'bks', harga: 17500, stok: 18, isBaseUnit: true }],
+    satuan: [{ id: 'u-4a', label: 'bks', harga: 17500, stok: 18, menipis: false, isBaseUnit: true }],
   },
   {
     id: 'prod-5',
@@ -55,8 +55,8 @@ const BASE_PRODUCTS: Product[] = [
     kategoriId: 'sembako',
     kategoriNama: 'Sembako & Beras',
     satuan: [
-      { id: 'u-5a', label: '1 kg', harga: 12500, stok: 15, isBaseUnit: true },
-      { id: 'u-5b', label: '500 gr', harga: 6500, stok: 0 },
+      { id: 'u-5a', label: '1 kg', harga: 12500, stok: 15, menipis: false, isBaseUnit: true },
+      { id: 'u-5b', label: '500 gr', harga: 6500, stok: 0, menipis: false, isBaseUnit: false },
     ],
   },
   {
@@ -65,7 +65,7 @@ const BASE_PRODUCTS: Product[] = [
     deskripsi: 'Garam meja halus beryodium kemasan 250 gram.',
     kategoriId: 'minyak-bumbu',
     kategoriNama: 'Minyak & Bumbu',
-    satuan: [{ id: 'u-6a', label: 'bks', harga: 3500, stok: 30, isBaseUnit: true }],
+    satuan: [{ id: 'u-6a', label: 'bks', harga: 3500, stok: 30, menipis: false, isBaseUnit: true }],
   },
   {
     id: 'prod-7',
@@ -73,7 +73,7 @@ const BASE_PRODUCTS: Product[] = [
     deskripsi: 'Kecap manis kedelai hitam kemasan botol.',
     kategoriId: 'minyak-bumbu',
     kategoriNama: 'Minyak & Bumbu',
-    satuan: [{ id: 'u-7a', label: 'btl', harga: 21000, stok: 14, isBaseUnit: true }],
+    satuan: [{ id: 'u-7a', label: 'btl', harga: 21000, stok: 14, menipis: false, isBaseUnit: true }],
   },
   {
     id: 'prod-8',
@@ -82,8 +82,8 @@ const BASE_PRODUCTS: Product[] = [
     kategoriId: 'makanan-minuman',
     kategoriNama: 'Makanan & Minuman',
     satuan: [
-      { id: 'u-8a', label: 'bks', harga: 3200, stok: 48, isBaseUnit: true },
-      { id: 'u-8b', label: '1 dus', harga: 118000, stok: 4 },
+      { id: 'u-8a', label: 'bks', harga: 3200, stok: 48, menipis: false, isBaseUnit: true },
+      { id: 'u-8b', label: '1 dus', harga: 118000, stok: 4, menipis: true, isBaseUnit: false },
     ],
   },
   {
@@ -92,7 +92,7 @@ const BASE_PRODUCTS: Product[] = [
     deskripsi: 'Cairan pencuci piring konsentrat aroma jeruk nipis.',
     kategoriId: 'kebersihan',
     kategoriNama: 'Kebersihan',
-    satuan: [{ id: 'u-9a', label: 'pouch', harga: 14500, stok: 11, isBaseUnit: true }],
+    satuan: [{ id: 'u-9a', label: 'pouch', harga: 14500, stok: 11, menipis: false, isBaseUnit: true }],
   },
   {
     id: 'prod-10',
@@ -100,7 +100,7 @@ const BASE_PRODUCTS: Product[] = [
     deskripsi: 'Detergen bubuk wangi segar untuk cuci manual dan mesin.',
     kategoriId: 'kebersihan',
     kategoriNama: 'Kebersihan',
-    satuan: [{ id: 'u-10a', label: 'bks', harga: 19500, stok: 0, isBaseUnit: true }],
+    satuan: [{ id: 'u-10a', label: 'bks', harga: 19500, stok: 0, menipis: false, isBaseUnit: true }],
   },
 ];
 

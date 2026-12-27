@@ -6,7 +6,6 @@ import { fetchProductById } from '../api/catalog';
 import { ApiError } from '../api/client';
 import { ErrorPage } from '../components/ErrorPage';
 import { PriceText } from '../components/PriceText';
-import { LOW_STOCK_THRESHOLD } from '../components/ProductCard';
 import { QuantityStepper } from '../components/QuantityStepper';
 import { UnitPill } from '../components/UnitPill';
 import { Badge } from '../components/ui/Badge';
@@ -121,7 +120,7 @@ function ProductDetailContent({
   const allOutOfStock = product.satuan.every((u) => u.stok <= 0);
   const currentStock = activeUnit?.stok ?? 0;
   const isOutOfStock = allOutOfStock || currentStock <= 0;
-  const isLowStock = !isOutOfStock && currentStock <= LOW_STOCK_THRESHOLD;
+  const isLowStock = !isOutOfStock && Boolean(activeUnit?.menipis);
 
   const imageSource = product.fotoDetailUrl ?? product.fotoUrl;
   const imageUrl = cldUrl(imageSource, { w: 720 });
@@ -146,12 +145,16 @@ function ProductDetailContent({
           Beranda
         </Link>
         <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-        <Link
-          to={`/katalog?kategori=${encodeURIComponent(product.kategoriId)}`}
-          className="hover:text-ink"
-        >
-          {product.kategoriNama ?? 'Katalog'}
-        </Link>
+        {product.kategoriId ? (
+          <Link
+            to={`/katalog?kategori=${encodeURIComponent(product.kategoriId)}`}
+            className="hover:text-ink"
+          >
+            {product.kategoriNama ?? 'Katalog'}
+          </Link>
+        ) : (
+          <span>Lainnya</span>
+        )}
         <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         <span className="truncate text-ink">{product.nama}</span>
       </nav>
@@ -183,9 +186,7 @@ function ProductDetailContent({
         {/* Informasi produk */}
         <div className="space-y-4 rounded-[12px] border border-line bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
-            {product.kategoriNama && (
-              <Badge variant="info">{product.kategoriNama}</Badge>
-            )}
+            <Badge variant="info">{product.kategoriNama ?? 'Lainnya'}</Badge>
             {allOutOfStock ? (
               <Badge variant="muted">Stok Habis</Badge>
             ) : isLowStock ? (

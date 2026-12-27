@@ -6,17 +6,16 @@ import type {
 } from '../types/api';
 import { apiFetch } from './client';
 
-// Adapter mock hanya aktif di mode pengembangan selama endpoint publik backend
-// belum tersedia, dan dapat dimatikan via `VITE_USE_MOCK=false`. Kondisi
-// `import.meta.env.DEV` ditulis langsung pada setiap percabangan (bukan lewat
-// fungsi) agar dynamic import ikut terpotong dari build produksi.
+// Adapter mock hanya aktif di mode pengembangan bila `VITE_USE_MOCK !== 'false'`.
+// Kondisi `import.meta.env.DEV` ditulis langsung pada setiap percabangan (bukan
+// lewat fungsi) agar dynamic import ikut terpotong dari build produksi.
 
 export async function fetchCategories(): Promise<{ items: Category[]; isMockData?: boolean }> {
   if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
     const { fetchCategoriesMock } = await import('./mockAdapter');
     return fetchCategoriesMock();
   }
-  const items = await apiFetch<Category[]>('/categories');
+  const items = await apiFetch<Category[]>('/public/categories');
   return { items };
 }
 
@@ -27,7 +26,7 @@ export async function fetchProducts(
     const { fetchProductsMock } = await import('./mockAdapter');
     return fetchProductsMock(params);
   }
-  return apiFetch<PaginatedResponse<Product>>('/products', {
+  return apiFetch<PaginatedResponse<Product>>('/public/products', {
     params: {
       hal: params.hal,
       per_hal: params.perHal,
@@ -45,6 +44,6 @@ export async function fetchProductById(
     const { fetchProductByIdMock } = await import('./mockAdapter');
     return fetchProductByIdMock(id);
   }
-  const item = await apiFetch<Product>(`/products/${encodeURIComponent(id)}`);
+  const item = await apiFetch<Product>(`/public/products/${encodeURIComponent(id)}`);
   return { item };
 }

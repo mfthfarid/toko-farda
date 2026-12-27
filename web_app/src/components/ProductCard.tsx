@@ -9,8 +9,6 @@ import { UnitPill } from './UnitPill';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 
-export const LOW_STOCK_THRESHOLD = 5;
-
 export interface ProductCardProps {
   product: Product;
   variant?: 'grid' | 'row';
@@ -52,7 +50,7 @@ export function ProductCard({
   const allOutOfStock = product.satuan.every((u) => u.stok <= 0);
   const currentStock = activeUnit?.stok ?? 0;
   const isOutOfStock = allOutOfStock || currentStock <= 0;
-  const isLowStock = !isOutOfStock && currentStock <= LOW_STOCK_THRESHOLD;
+  const isLowStock = !isOutOfStock && Boolean(activeUnit?.menipis);
 
   const handleSelectUnit = (unitId: string) => {
     setInternalUnitId(unitId);
