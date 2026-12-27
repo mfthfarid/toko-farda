@@ -38,31 +38,55 @@ func scopeLayakTampil(db *gorm.DB) *gorm.DB {
 	return db.Where(layakTampilConditionSQL)
 }
 
-// displayUnitInStockSQL bernilai true bila satuan yang tampil (kriteria yang sama
-// dengan displayUnitPriceSQL) memiliki stok tersedia > 0.
-const displayUnitInStockSQL = `EXISTS (
-	SELECT 1 FROM product_units pu
-	WHERE pu.product_id = p.id
-	  AND pu.is_active = 1
-	  AND pu.sell_price IS NOT NULL
-	  AND pu.conversion_to_base > 0
-	  AND p.stock >= pu.conversion_to_base
-)`
+// productUnitOrderSQL adalah satu-satunya ekspresi urutan satuan katalog publik
+// (konsisten dengan productUnitLess di mapper.go):
+// conversion_to_base valid (> 0) lebih dulu daripada NULL atau <= 0,
+// lalu conversion_to_base menaik, lalu id menaik.
+// Aturan ini menggantikan urutan berdasarkan product_units.id saja.
+func productUnitOrderSQL(alias string) string {
+	prefix := ""
+	if alias != "" {
+		prefix = alias + "."
+	}
+	return "(" + prefix + "conversion_to_base IS NULL OR " + prefix + "conversion_to_base <= 0) ASC, " +
+		prefix + "conversion_to_base ASC, " +
+		prefix + "id ASC"
+}
 
-const displayUnitPriceSQL = `COALESCE(
+// displayUnitInStockSQL bernilai true bila satuan tampil (satuan layak jual
+// berstok > 0 pertama menurut productUnitOrderSQL, atau satuan layak jual
+// pertama bila semua habis) memiliki stok tersedia > 0.
+var displayUnitInStockSQL = `COALESCE(
+	(SELECT CASE
+		WHEN pu.conversion_to_base > 0 AND p.stock >= pu.conversion_to_base THEN 1
+		ELSE 0
+	 END
+	 FROM product_units pu
+	 WHERE pu.product_id = p.id
+	   AND pu.is_active = 1
+	   AND pu.sell_price IS NOT NULL
+	 ORDER BY ` + productUnitOrderSQL("pu") + `
+	 LIMIT 1),
+	0
+) = 1`
+
+// displayUnitPriceSQL mengembalikan harga satuan tampil: satuan layak jual
+// berstok > 0 pertama menurut productUnitOrderSQL, atau satuan layak jual
+// pertama bila semua habis.
+var displayUnitPriceSQL = `COALESCE(
 	(SELECT pu.sell_price FROM product_units pu
 	 WHERE pu.product_id = p.id
 	   AND pu.is_active = 1
 	   AND pu.sell_price IS NOT NULL
 	   AND pu.conversion_to_base > 0
 	   AND p.stock >= pu.conversion_to_base
-	 ORDER BY pu.id ASC
+	 ORDER BY ` + productUnitOrderSQL("pu") + `
 	 LIMIT 1),
 	(SELECT pu.sell_price FROM product_units pu
 	 WHERE pu.product_id = p.id
 	   AND pu.is_active = 1
 	   AND pu.sell_price IS NOT NULL
-	 ORDER BY pu.id ASC
+	 ORDER BY ` + productUnitOrderSQL("pu") + `
 	 LIMIT 1)
 )`
 
@@ -126,7 +150,7 @@ func preloadPublicUnits(db *gorm.DB) *gorm.DB {
 		Preload("Units", func(tx *gorm.DB) *gorm.DB {
 			return tx.
 				Where("is_active = ? AND sell_price IS NOT NULL", true).
-				Order("id ASC")
+				Order(productUnitOrderSQL(""))
 		}).
 		Preload("Units.Unit")
 }

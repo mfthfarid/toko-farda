@@ -186,24 +186,52 @@ func TestToProductDTO(t *testing.T) {
 		t.Errorf("kategoriNama = %v, ingin \"Sembako\"", dtoWithCat.KategoriNama)
 	}
 	if len(dtoWithCat.Satuan) != 2 || dtoWithCat.Satuan[0].ID != "101" || dtoWithCat.Satuan[1].ID != "102" {
-		t.Errorf("urutan satuan harus menurut product_units.id ASC, dapat %+v", dtoWithCat.Satuan)
+		t.Errorf("urutan satuan harus menurut conversion_to_base ASC lalu product_units.id ASC, dapat %+v", dtoWithCat.Satuan)
 	}
 }
 
-func TestToProductDTOOrdersUnitsByID(t *testing.T) {
-	p := product.Product{
-		ID:    1,
-		Name:  "Uji Urutan Satuan",
-		Stock: decimal.RequireFromString("10"),
-		Units: []product.ProductUnit{
-			{ID: 30, Unit: unit.Unit{Name: "dus"}, ConversionToBase: decimal.RequireFromString("10"), SellPrice: uintPtr(90000), IsActive: true},
-			{ID: 10, Unit: unit.Unit{Name: "pack"}, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(48000), IsActive: true},
-			{ID: 20, Unit: unit.Unit{Name: "pcs"}, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(10000), IsBaseUnit: true, IsActive: true},
-		},
+func TestSortProductUnitsAndToProductDTOOrder(t *testing.T) {
+	units := []product.ProductUnit{
+		// Input acak: konversi valid, seri konversi, nol, dan negatif.
+		{ID: 50, Unit: unit.Unit{Name: "negatif-baru"}, ConversionToBase: decimal.RequireFromString("-1"), SellPrice: uintPtr(1000), IsActive: true},
+		{ID: 30, Unit: unit.Unit{Name: "5 kg"}, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(130000), IsActive: true},
+		{ID: 40, Unit: unit.Unit{Name: "nol-baru"}, ConversionToBase: decimal.Zero, SellPrice: uintPtr(2000), IsActive: true},
+		{ID: 25, Unit: unit.Unit{Name: "2 kg-b"}, ConversionToBase: decimal.RequireFromString("2"), SellPrice: uintPtr(56000), IsActive: true},
+		{ID: 15, Unit: unit.Unit{Name: "3 kg"}, ConversionToBase: decimal.RequireFromString("3"), SellPrice: uintPtr(80000), IsActive: true},
+		{ID: 35, Unit: unit.Unit{Name: "nol-lama"}, ConversionToBase: decimal.Zero, SellPrice: uintPtr(3000), IsActive: true},
+		{ID: 20, Unit: unit.Unit{Name: "2 kg-a"}, ConversionToBase: decimal.RequireFromString("2"), SellPrice: uintPtr(55000), IsActive: true},
+		{ID: 10, Unit: unit.Unit{Name: "1 kg"}, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(28000), IsBaseUnit: true, IsActive: true},
+		{ID: 45, Unit: unit.Unit{Name: "negatif-lama"}, ConversionToBase: decimal.RequireFromString("-1"), SellPrice: uintPtr(4000), IsActive: true},
 	}
 
+	// Harapan konsisten dengan SQL:
+	// ORDER BY (conversion_to_base IS NULL OR conversion_to_base <= 0) ASC, conversion_to_base ASC, id ASC
+	// Valid (> 0): 1 (id 10), 2 (id 20), 2 (id 25), 3 (id 15), 5 (id 30)
+	// Tidak valid (<= 0): -1 (id 45), -1 (id 50), 0 (id 35), 0 (id 40)
+	wantIDs := []string{"10", "20", "25", "15", "30", "45", "50", "35", "40"}
+
+	// 1. Uji helper sortProductUnits secara langsung.
+	copied := make([]product.ProductUnit, len(units))
+	copy(copied, units)
+	sortProductUnits(copied)
+	if len(copied) != len(wantIDs) {
+		t.Fatalf("len(sorted) = %d, ingin %d", len(copied), len(wantIDs))
+	}
+	for i, want := range wantIDs {
+		got := formatUintID(copied[i].ID)
+		if got != want {
+			t.Errorf("sortProductUnits[%d].ID = %q, ingin %q", i, got, want)
+		}
+	}
+
+	// 2. Uji ToProductDTO memakai urutan yang sama.
+	p := product.Product{
+		ID:    1,
+		Name:  "Telur",
+		Stock: decimal.RequireFromString("10"),
+		Units: units,
+	}
 	dto := ToProductDTO(p)
-	wantIDs := []string{"10", "20", "30"}
 	if len(dto.Satuan) != len(wantIDs) {
 		t.Fatalf("len(satuan) = %d, ingin %d", len(dto.Satuan), len(wantIDs))
 	}
@@ -212,6 +240,11 @@ func TestToProductDTOOrdersUnitsByID(t *testing.T) {
 			t.Errorf("satuan[%d].ID = %q, ingin %q", i, dto.Satuan[i].ID, want)
 		}
 	}
+}
+
+func formatUintID(id uint) string {
+	b, _ := json.Marshal(id)
+	return string(b)
 }
 
 func TestParseProductListQuery(t *testing.T) {

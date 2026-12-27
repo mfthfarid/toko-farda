@@ -781,6 +781,114 @@ func TestPublicCatalogIntegration(t *testing.T) {
 			assertProductList(t, "terlaris seri", resp.Items, want)
 		})
 	})
+
+	t.Run("urutan satuan dan harga tampil menurut conversion_to_base lalu id", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			u1kg := mustCreateUnit(t, db, "1 kg")
+			u2kg := mustCreateUnit(t, db, "2 kg")
+			u3kg := mustCreateUnit(t, db, "3 kg")
+			u5kg := mustCreateUnit(t, db, "5 kg")
+
+			// Telur: satuan dibuat tidak berurutan (1 kg, 3 kg, 2 kg, 5 kg).
+			// Urutan array harus [1 kg, 2 kg, 3 kg, 5 kg], dan harga tampil = 28000 (1 kg).
+			pTelur := product.Product{Name: "Telur", Stock: decimal.RequireFromString("10")}
+			// pBesarDulu: satuan 5 kg (harga 100000) dibuat lebih dulu daripada 1 kg (harga 20000).
+			// Harga tampil harus 20000 (1 kg), bukan 100000 (5 kg).
+			pBesarDulu := product.Product{Name: "Besar Dulu", Stock: decimal.RequireFromString("10")}
+			// pSemuaHabisBesarDulu: stok 0, satuan 5 kg (harga 100000) dibuat lebih dulu daripada 1 kg (harga 15000).
+			// Saat semua habis, fallback harga tampil harus 15000 (1 kg).
+			pSemuaHabisBesarDulu := product.Product{Name: "Semua Habis Besar Dulu", Stock: decimal.Zero}
+			// Pembanding tengah (50000) dan termahal (60000).
+			pPembanding := product.Product{Name: "Pembanding", Stock: decimal.RequireFromString("10")}
+			pMahal := product.Product{Name: "Mahal", Stock: decimal.RequireFromString("10")}
+
+			for _, p := range []*product.Product{&pTelur, &pBesarDulu, &pSemuaHabisBesarDulu, &pPembanding, &pMahal} {
+				mustCreateProduct(t, db, p)
+			}
+
+			fixtures := []product.ProductUnit{
+				// Telur: dibuat tidak menurut ukuran (1 kg, 3 kg, 2 kg, 5 kg)
+				{ProductID: pTelur.ID, UnitID: u1kg.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(28000), IsBaseUnit: true, IsActive: true},
+				{ProductID: pTelur.ID, UnitID: u3kg.ID, ConversionToBase: decimal.RequireFromString("3"), SellPrice: uintPtr(80000), IsActive: true},
+				{ProductID: pTelur.ID, UnitID: u2kg.ID, ConversionToBase: decimal.RequireFromString("2"), SellPrice: uintPtr(55000), IsActive: true},
+				{ProductID: pTelur.ID, UnitID: u5kg.ID, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(130000), IsActive: true},
+				// pBesarDulu: 5 kg dibuat sebelum 1 kg
+				{ProductID: pBesarDulu.ID, UnitID: u5kg.ID, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(100000), IsActive: true},
+				{ProductID: pBesarDulu.ID, UnitID: u1kg.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(20000), IsBaseUnit: true, IsActive: true},
+				// pSemuaHabisBesarDulu: 5 kg dibuat sebelum 1 kg (semua habis)
+				{ProductID: pSemuaHabisBesarDulu.ID, UnitID: u5kg.ID, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(100000), IsActive: true},
+				{ProductID: pSemuaHabisBesarDulu.ID, UnitID: u1kg.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(15000), IsBaseUnit: true, IsActive: true},
+				// pPembanding dan pMahal
+				{ProductID: pPembanding.ID, UnitID: u1kg.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(50000), IsBaseUnit: true, IsActive: true},
+				{ProductID: pMahal.ID, UnitID: u1kg.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(60000), IsBaseUnit: true, IsActive: true},
+			}
+			for i := range fixtures {
+				mustCreateProductUnit(t, db, &fixtures[i])
+			}
+
+			r := SetupRouter()
+
+			// 1. Detail Telur mengembalikan satuan urut ukuran: 1 kg, 2 kg, 3 kg, 5 kg.
+			detailReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/public/products/%d", pTelur.ID), nil)
+			detailW := httptest.NewRecorder()
+			r.ServeHTTP(detailW, detailReq)
+			if detailW.Code != http.StatusOK {
+				t.Fatalf("GET detail Telur status = %d, ingin 200", detailW.Code)
+			}
+			var detailDTO publiccatalog.ProductDTO
+			if err := json.Unmarshal(detailW.Body.Bytes(), &detailDTO); err != nil {
+				t.Fatalf("gagal parse JSON detail Telur: %v", err)
+			}
+			wantTelurLabels := []string{"1 kg", "2 kg", "3 kg", "5 kg"}
+			if len(detailDTO.Satuan) != len(wantTelurLabels) {
+				t.Fatalf("detail Telur len(satuan) = %d, ingin %d", len(detailDTO.Satuan), len(wantTelurLabels))
+			}
+			for i, wantLabel := range wantTelurLabels {
+				if detailDTO.Satuan[i].Label != wantLabel {
+					t.Errorf("detail Telur satuan[%d].label = %q, ingin %q", i, detailDTO.Satuan[i].Label, wantLabel)
+				}
+			}
+
+			// 2. Termurah: Semua Habis Besar Dulu (15000), Besar Dulu (20000), Telur (28000), Pembanding (50000), Mahal (60000).
+			asc := fetchPublicProducts(t, r, "/api/public/products?urut=termurah")
+			wantAsc := []expectedProduct{
+				{ID: pSemuaHabisBesarDulu.ID, Name: pSemuaHabisBesarDulu.Name},
+				{ID: pBesarDulu.ID, Name: pBesarDulu.Name},
+				{ID: pTelur.ID, Name: pTelur.Name},
+				{ID: pPembanding.ID, Name: pPembanding.Name},
+				{ID: pMahal.ID, Name: pMahal.Name},
+			}
+			if asc.Total != int64(len(wantAsc)) {
+				t.Fatalf("total termurah = %d, diharapkan %d; produk dikembalikan = %s", asc.Total, len(wantAsc), formatProductDTOs(asc.Items))
+			}
+			assertProductList(t, "termurah (urutan conversion_to_base)", asc.Items, wantAsc)
+
+			// Pastikan urutan satuan Telur pada respons daftar juga benar.
+			telurListDTO := asc.Items[2]
+			if len(telurListDTO.Satuan) != len(wantTelurLabels) {
+				t.Fatalf("daftar Telur len(satuan) = %d, ingin %d", len(telurListDTO.Satuan), len(wantTelurLabels))
+			}
+			for i, wantLabel := range wantTelurLabels {
+				if telurListDTO.Satuan[i].Label != wantLabel {
+					t.Errorf("daftar Telur satuan[%d].label = %q, ingin %q", i, telurListDTO.Satuan[i].Label, wantLabel)
+				}
+			}
+
+			// 3. Termahal: kebalikan dari termurah.
+			desc := fetchPublicProducts(t, r, "/api/public/products?urut=termahal")
+			wantDesc := []expectedProduct{
+				{ID: pMahal.ID, Name: pMahal.Name},
+				{ID: pPembanding.ID, Name: pPembanding.Name},
+				{ID: pTelur.ID, Name: pTelur.Name},
+				{ID: pBesarDulu.ID, Name: pBesarDulu.Name},
+				{ID: pSemuaHabisBesarDulu.ID, Name: pSemuaHabisBesarDulu.Name},
+			}
+			if desc.Total != int64(len(wantDesc)) {
+				t.Fatalf("total termahal = %d, diharapkan %d; produk dikembalikan = %s", desc.Total, len(wantDesc), formatProductDTOs(desc.Items))
+			}
+			assertProductList(t, "termahal (urutan conversion_to_base)", desc.Items, wantDesc)
+		})
+	})
 }
 
 func TestPublicCatalogEligibilityIntegration(t *testing.T) {
