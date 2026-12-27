@@ -28,6 +28,30 @@ func IsLowStock(stok int64) bool {
 	return stok > 0 && stok <= LowStockThreshold
 }
 
+// productUnitLess membandingkan dua satuan sesuai aturan urutan satuan katalog
+// publik (konsisten dengan productUnitOrderSQL):
+//  1. conversion_to_base valid (> 0) lebih dulu daripada tidak valid (<= 0).
+//  2. conversion_to_base menaik.
+//  3. id menaik.
+func productUnitLess(a, b product.ProductUnit) bool {
+	aInvalid := a.ConversionToBase.LessThanOrEqual(decimal.Zero)
+	bInvalid := b.ConversionToBase.LessThanOrEqual(decimal.Zero)
+	if aInvalid != bInvalid {
+		return !aInvalid
+	}
+	if cmp := a.ConversionToBase.Cmp(b.ConversionToBase); cmp != 0 {
+		return cmp < 0
+	}
+	return a.ID < b.ID
+}
+
+// sortProductUnits mengurutkan slice product_units di tempat mengikuti productUnitLess.
+func sortProductUnits(units []product.ProductUnit) {
+	sort.Slice(units, func(i, j int) bool {
+		return productUnitLess(units[i], units[j])
+	})
+}
+
 func ToProductDTO(p product.Product) ProductDTO {
 	p.PopulatePhotoURLs()
 
@@ -61,9 +85,7 @@ func ToProductDTO(p product.Product) ProductDTO {
 		}
 		activeUnits = append(activeUnits, u)
 	}
-	sort.Slice(activeUnits, func(i, j int) bool {
-		return activeUnits[i].ID < activeUnits[j].ID
-	})
+	sortProductUnits(activeUnits)
 
 	for _, u := range activeUnits {
 		stok := CalculateUnitStock(p.Stock, u.ConversionToBase)
