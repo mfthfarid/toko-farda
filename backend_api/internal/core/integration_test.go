@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -257,6 +258,188 @@ func TestRoleAuthorizationIntegration(t *testing.T) {
 	})
 }
 
+// fixtureDB mengaktifkan log SQL fixture bila TEST_DB_DEBUG=1.
+func fixtureDB(db *gorm.DB) *gorm.DB {
+	if os.Getenv("TEST_DB_DEBUG") == "1" {
+		return db.Debug()
+	}
+	return db
+}
+
+func mustCreateCategory(t *testing.T, db *gorm.DB, name string) category.Category {
+	t.Helper()
+	c := category.Category{Name: name}
+	if err := fixtureDB(db).Create(&c).Error; err != nil {
+		t.Fatalf("gagal membuat kategori tes %q: %v", name, err)
+	}
+	return c
+}
+
+func mustCreateUnit(t *testing.T, db *gorm.DB, name string) unit.Unit {
+	t.Helper()
+	u := unit.Unit{Name: name}
+	if err := fixtureDB(db).Create(&u).Error; err != nil {
+		t.Fatalf("gagal membuat satuan tes %q: %v", name, err)
+	}
+	return u
+}
+
+func mustCreateProduct(t *testing.T, db *gorm.DB, p *product.Product) {
+	t.Helper()
+	if err := fixtureDB(db).Create(p).Error; err != nil {
+		t.Fatalf("gagal membuat produk tes id=%d nama=%q: %v", p.ID, p.Name, err)
+	}
+}
+
+// mustCreateProductUnit menulis fixture dengan SQL mentah pada handle transaksi
+// yang sama. GORM Create mengganti bool false dengan default kolom bila tag-nya
+// gorm:"default:true" (ProductUnit.IsActive), bahkan saat Select eksplisit,
+// sehingga fixture nonaktif tersimpan aktif. Setelah INSERT, ID diambil dan
+// is_active diverifikasi lewat SELECT pada handle yang sama.
+func mustCreateProductUnit(t *testing.T, db *gorm.DB, u *product.ProductUnit) {
+	t.Helper()
+	queryDB := fixtureDB(db)
+
+	var barcode any
+	if u.Barcode != nil {
+		barcode = *u.Barcode
+	}
+	var sellPrice any
+	if u.SellPrice != nil {
+		sellPrice = *u.SellPrice
+	}
+	isBaseUnit := 0
+	if u.IsBaseUnit {
+		isBaseUnit = 1
+	}
+	isActive := 0
+	if u.IsActive {
+		isActive = 1
+	}
+
+	res := queryDB.Exec(
+		`INSERT INTO product_units (product_id, unit_id, barcode, conversion_to_base, sell_price, is_base_unit, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		u.ProductID, u.UnitID, barcode, u.ConversionToBase, sellPrice, isBaseUnit, isActive,
+	)
+	if res.Error != nil {
+		t.Fatalf("gagal membuat satuan produk (product_id=%d, unit_id=%d, is_active=%v): %v", u.ProductID, u.UnitID, u.IsActive, res.Error)
+	}
+	if res.RowsAffected != 1 {
+		t.Fatalf("fixture satuan produk (product_id=%d, unit_id=%d) menulis %d baris, diharapkan 1", u.ProductID, u.UnitID, res.RowsAffected)
+	}
+
+	if err := queryDB.Raw(
+		"SELECT id FROM product_units WHERE product_id = ? AND unit_id = ?",
+		u.ProductID, u.UnitID,
+	).Scan(&u.ID).Error; err != nil {
+		t.Fatalf("gagal membaca id fixture satuan produk (product_id=%d, unit_id=%d): %v", u.ProductID, u.UnitID, err)
+	}
+	if u.ID == 0 {
+		t.Fatalf("fixture satuan produk (product_id=%d, unit_id=%d) tidak ditemukan setelah INSERT", u.ProductID, u.UnitID)
+	}
+
+	var storedIsActive bool
+	if err := queryDB.Raw("SELECT is_active FROM product_units WHERE id = ?", u.ID).Scan(&storedIsActive).Error; err != nil {
+		t.Fatalf("gagal memeriksa fixture satuan id=%d (product_id=%d, unit_id=%d): %v", u.ID, u.ProductID, u.UnitID, err)
+	}
+	if storedIsActive != u.IsActive {
+		t.Fatalf("fixture satuan id=%d (product_id=%d, unit_id=%d) tersimpan is_active=%v, diharapkan %v", u.ID, u.ProductID, u.UnitID, storedIsActive, u.IsActive)
+	}
+}
+
+func withIsolatedCatalogSubtest(t *testing.T, gormDB *gorm.DB, fn func(t *testing.T, db *gorm.DB)) {
+	t.Helper()
+	tx := gormDB.Begin()
+	if tx.Error != nil {
+		t.Fatalf("gagal memulai transaksi fixture tes: %v", tx.Error)
+	}
+	prevDB := config.DB
+	config.DB = tx
+	defer func() {
+		config.DB = prevDB
+		if err := tx.Rollback().Error; err != nil {
+			t.Errorf("gagal membersihkan fixture tes (rollback): %v", err)
+		}
+	}()
+	fn(t, tx)
+}
+
+type expectedProduct struct {
+	ID   uint
+	Name string
+}
+
+func formatProductDTOs(items []publiccatalog.ProductDTO) string {
+	parts := make([]string, len(items))
+	for i, it := range items {
+		parts[i] = fmt.Sprintf("id=%s nama=%q", it.ID, it.Nama)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+func formatExpectedProducts(want []expectedProduct) string {
+	parts := make([]string, len(want))
+	for i, w := range want {
+		parts[i] = fmt.Sprintf("id=%d nama=%q", w.ID, w.Name)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+func assertProductList(t *testing.T, label string, got []publiccatalog.ProductDTO, want []expectedProduct) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("%s: produk dikembalikan = %s, diharapkan = %s", label, formatProductDTOs(got), formatExpectedProducts(want))
+	}
+	for i := range want {
+		wantID := strconv.FormatUint(uint64(want[i].ID), 10)
+		if got[i].ID != wantID || got[i].Nama != want[i].Name {
+			t.Errorf("%s[%d]: dikembalikan id=%s nama=%q, diharapkan id=%d nama=%q (semua dikembalikan = %s, semua diharapkan = %s)",
+				label, i, got[i].ID, got[i].Nama, want[i].ID, want[i].Name, formatProductDTOs(got), formatExpectedProducts(want))
+		}
+	}
+}
+
+func findCategoryByID(cats []publiccatalog.CategoryDTO, id uint) (publiccatalog.CategoryDTO, bool) {
+	idStr := strconv.FormatUint(uint64(id), 10)
+	for _, c := range cats {
+		if c.ID == idStr {
+			return c, true
+		}
+	}
+	return publiccatalog.CategoryDTO{}, false
+}
+
+func fetchPublicCategories(t *testing.T, r http.Handler) []publiccatalog.CategoryDTO {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/public/categories", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/public/categories status = %d, ingin 200", w.Code)
+	}
+	var cats []publiccatalog.CategoryDTO
+	if err := json.Unmarshal(w.Body.Bytes(), &cats); err != nil {
+		t.Fatalf("gagal parse JSON categories: %v; body=%s", err, w.Body.String())
+	}
+	return cats
+}
+
+func fetchPublicProducts(t *testing.T, r http.Handler, path string) publiccatalog.PaginatedProductsResponse {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d, ingin 200", path, w.Code)
+	}
+	var resp publiccatalog.PaginatedProductsResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("gagal parse JSON %s: %v; body=%s", path, err, w.Body.String())
+	}
+	return resp
+}
+
 func TestPublicCatalogIntegration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	gormDB, sqlDB, _ := openTestMySQL(t)
@@ -268,245 +451,515 @@ func TestPublicCatalogIntegration(t *testing.T) {
 		config.DB = prevDB
 	})
 
-	cat := category.Category{Name: "Sembako"}
-	if err := gormDB.Create(&cat).Error; err != nil {
-		t.Fatalf("gagal membuat kategori tes: %v", err)
-	}
-	uPcs := unit.Unit{Name: "pcs"}
-	uDus := unit.Unit{Name: "dus"}
-	if err := gormDB.Create(&uPcs).Error; err != nil {
-		t.Fatalf("gagal membuat satuan pcs: %v", err)
-	}
-	if err := gormDB.Create(&uDus).Error; err != nil {
-		t.Fatalf("gagal membuat satuan dus: %v", err)
-	}
-
 	strPtr := func(s string) *string { return &s }
 	uintPtr := func(v uint) *uint { return &v }
 
-	p1 := product.Product{
-		Name:        "Beras Super",
-		Description: strPtr("mengandung kata tersembunyi"),
-		Stock:       decimal.RequireFromString("10.9"),
-		IDKategori:  &cat.ID,
-	}
-	p2 := product.Product{
-		Name:        "Garam Halus",
-		Description: strPtr("garam dapur"),
-		Stock:       decimal.RequireFromString("3"),
-		IDKategori:  nil,
-	}
-	p3 := product.Product{
-		Name:  "Produk Tanpa Satuan Aktif",
-		Stock: decimal.RequireFromString("5"),
-	}
-	for _, p := range []*product.Product{&p1, &p2, &p3} {
-		if err := gormDB.Create(p).Error; err != nil {
-			t.Fatalf("gagal membuat produk %s: %v", p.Name, err)
-		}
-	}
-
-	units := []product.ProductUnit{
-		{ProductID: p1.ID, UnitID: uPcs.ID, Barcode: strPtr("BC-1"), ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(15000), IsBaseUnit: true, IsActive: true},
-		{ProductID: p1.ID, UnitID: uDus.ID, Barcode: strPtr("BC-2"), ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(70000), IsBaseUnit: false, IsActive: true},
-		{ProductID: p2.ID, UnitID: uPcs.ID, Barcode: strPtr("BC-3"), ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(5000), IsBaseUnit: true, IsActive: true},
-		{ProductID: p3.ID, UnitID: uPcs.ID, Barcode: strPtr("BC-4"), ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(9000), IsBaseUnit: true, IsActive: false},
-	}
-	if err := gormDB.Create(&units).Error; err != nil {
-		t.Fatalf("gagal membuat satuan produk tes: %v", err)
-	}
-
-	// Buat 2 transaksi berbeda dalam 30 hari untuk p2 (qty kecil), dan 1 transaksi qty besar untuk p1.
-	// Dengan COUNT(DISTINCT transaction_id), p2 harus lebih laris daripada p1.
-	now := time.Now()
-	old := now.AddDate(0, 0, -45)
-	if _, err := sqlDB.Exec(
-		`INSERT INTO transactions (transaction_code, transaction_date, total_quantity, total_amount, final_amount) VALUES
-		 ('TX-1', ?, 10, 150000, 150000),
-		 ('TX-2', ?, 1, 5000, 5000),
-		 ('TX-3', ?, 1, 5000, 5000),
-		 ('TX-OLD', ?, 5, 75000, 75000)`,
-		now, now, now, old,
-	); err != nil {
-		t.Fatalf("gagal memasukkan transaksi tes: %v", err)
-	}
-	var tx1, tx2, tx3, txOld uint
-	_ = sqlDB.QueryRow("SELECT id FROM transactions WHERE transaction_code='TX-1'").Scan(&tx1)
-	_ = sqlDB.QueryRow("SELECT id FROM transactions WHERE transaction_code='TX-2'").Scan(&tx2)
-	_ = sqlDB.QueryRow("SELECT id FROM transactions WHERE transaction_code='TX-3'").Scan(&tx3)
-	_ = sqlDB.QueryRow("SELECT id FROM transactions WHERE transaction_code='TX-OLD'").Scan(&txOld)
-
-	if _, err := sqlDB.Exec(
-		`INSERT INTO transaction_items (transaction_id, product_id, product_unit_id, quantity, quantity_base, price_at_sale, cost_price, subtotal) VALUES
-		 (?, ?, ?, 10, 10, 15000, 10000, 150000),
-		 (?, ?, ?, 1, 1, 5000, 3000, 5000),
-		 (?, ?, ?, 1, 1, 5000, 3000, 5000),
-		 (?, ?, ?, 5, 5, 15000, 10000, 75000)`,
-		tx1, p1.ID, units[0].ID,
-		tx2, p2.ID, units[2].ID,
-		tx3, p2.ID, units[2].ID,
-		txOld, p1.ID, units[0].ID,
-	); err != nil {
-		t.Fatalf("gagal memasukkan item transaksi tes: %v", err)
-	}
-
-	r := SetupRouter()
-
 	t.Run("categories publik mengembalikan jumlahProduk dan Cache-Control", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/public/categories", nil)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			cat := mustCreateCategory(t, db, "Sembako")
+			uPcs := mustCreateUnit(t, db, "pcs")
+			p1 := product.Product{Name: "Beras Super", Stock: decimal.RequireFromString("10"), IDKategori: &cat.ID}
+			mustCreateProduct(t, db, &p1)
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: p1.ID, UnitID: uPcs.ID, Barcode: strPtr("CAT-1"),
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(15000), IsBaseUnit: true, IsActive: true,
+			})
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d, ingin 200", w.Code)
-		}
-		if got := w.Header().Get("Cache-Control"); got != publiccatalog.CacheControlCategories {
-			t.Errorf("Cache-Control = %q, ingin %q", got, publiccatalog.CacheControlCategories)
-		}
-		var cats []publiccatalog.CategoryDTO
-		if err := json.Unmarshal(w.Body.Bytes(), &cats); err != nil {
-			t.Fatalf("gagal parse JSON categories: %v", err)
-		}
-		if len(cats) != 1 || cats[0].JumlahProduk != 1 {
-			t.Fatalf("cats = %+v, ingin 1 kategori dengan jumlahProduk=1", cats)
-		}
+			r := SetupRouter()
+			req := httptest.NewRequest(http.MethodGet, "/api/public/categories", nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, ingin 200", w.Code)
+			}
+			if got := w.Header().Get("Cache-Control"); got != publiccatalog.CacheControlCategories {
+				t.Errorf("Cache-Control = %q, ingin %q", got, publiccatalog.CacheControlCategories)
+			}
+			var cats []publiccatalog.CategoryDTO
+			if err := json.Unmarshal(w.Body.Bytes(), &cats); err != nil {
+				t.Fatalf("gagal parse JSON categories: %v", err)
+			}
+			catGot, ok := findCategoryByID(cats, cat.ID)
+			if len(cats) != 1 || !ok || catGot.JumlahProduk != 1 {
+				t.Fatalf("categories = %+v, diharapkan hanya kategori id=%d nama=%q dengan jumlahProduk=1 (produk id=%d nama=%q)",
+					cats, cat.ID, cat.Name, p1.ID, p1.Name)
+			}
+		})
 	})
 
 	t.Run("terlaris memakai COUNT(DISTINCT transaction_id) 30 hari terakhir", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/public/products?urut=terlaris", nil)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			cat := mustCreateCategory(t, db, "Sembako")
+			uPcs := mustCreateUnit(t, db, "pcs")
+			uDus := mustCreateUnit(t, db, "dus")
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d, ingin 200", w.Code)
-		}
-		var resp publiccatalog.PaginatedProductsResponse
-		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-			t.Fatalf("gagal parse JSON products: %v", err)
-		}
-		if resp.Total != 2 || len(resp.Items) != 2 {
-			t.Fatalf("total = %d len = %d, ingin 2 (produk tanpa satuan aktif harus dikecualikan)", resp.Total, len(resp.Items))
-		}
-		if resp.Items[0].Nama != "Garam Halus" || resp.Items[1].Nama != "Beras Super" {
-			t.Errorf("urutan terlaris = [%s, %s], ingin [Garam Halus, Beras Super]", resp.Items[0].Nama, resp.Items[1].Nama)
-		}
-		if resp.Items[0].KategoriID != nil || resp.Items[0].KategoriNama != nil {
-			t.Errorf("produk tanpa kategori harus memiliki kategoriId/kategoriNama nil")
-		}
-		if resp.Items[1].Satuan[0].Stok != 10 {
-			t.Errorf("stok satuan dasar 10.9 harus dibulatkan ke bawah menjadi 10, dapat %d", resp.Items[1].Satuan[0].Stok)
-		}
-		if resp.Items[1].Satuan[1].Stok != 2 || !resp.Items[1].Satuan[1].Menipis {
-			t.Errorf("stok dus harus 2 dengan menipis=true, dapat %+v", resp.Items[1].Satuan[1])
-		}
+			p1 := product.Product{
+				Name:        "Beras Super",
+				Description: strPtr("mengandung kata tersembunyi"),
+				Stock:       decimal.RequireFromString("10.9"),
+				IDKategori:  &cat.ID,
+			}
+			p2 := product.Product{
+				Name:        "Garam Halus",
+				Description: strPtr("garam dapur"),
+				Stock:       decimal.RequireFromString("3"),
+			}
+			p3 := product.Product{
+				Name:  "Produk Tanpa Satuan Aktif",
+				Stock: decimal.RequireFromString("5"),
+			}
+			for _, p := range []*product.Product{&p1, &p2, &p3} {
+				mustCreateProduct(t, db, p)
+			}
+
+			u1 := product.ProductUnit{
+				ProductID: p1.ID, UnitID: uPcs.ID, Barcode: strPtr("BC-1"),
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(15000), IsBaseUnit: true, IsActive: true,
+			}
+			u1Dus := product.ProductUnit{
+				ProductID: p1.ID, UnitID: uDus.ID, Barcode: strPtr("BC-2"),
+				ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(70000), IsBaseUnit: false, IsActive: true,
+			}
+			u2 := product.ProductUnit{
+				ProductID: p2.ID, UnitID: uPcs.ID, Barcode: strPtr("BC-3"),
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(5000), IsBaseUnit: true, IsActive: true,
+			}
+			u3 := product.ProductUnit{
+				ProductID: p3.ID, UnitID: uPcs.ID, Barcode: strPtr("BC-4"),
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(9000), IsBaseUnit: true, IsActive: false,
+			}
+			for _, u := range []*product.ProductUnit{&u1, &u1Dus, &u2, &u3} {
+				mustCreateProductUnit(t, db, u)
+			}
+
+			// Fixture nonaktif harus benar-benar tersimpan is_active=0.
+			var inactiveCount int64
+			if err := db.Raw("SELECT COUNT(*) FROM product_units WHERE id = ? AND is_active = 0", u3.ID).Scan(&inactiveCount).Error; err != nil {
+				t.Fatalf("gagal memeriksa fixture satuan nonaktif id=%d produk id=%d nama=%q: %v", u3.ID, p3.ID, p3.Name, err)
+			}
+			if inactiveCount != 1 {
+				t.Fatalf("fixture satuan id=%d produk id=%d nama=%q tidak tersimpan dengan is_active=0", u3.ID, p3.ID, p3.Name)
+			}
+
+			// 2 transaksi berbeda dalam 30 hari untuk p2 (qty kecil), dan 1 transaksi qty besar untuk p1.
+			// Dengan COUNT(DISTINCT transaction_id), p2 harus lebih laris daripada p1.
+			now := time.Now()
+			old := now.AddDate(0, 0, -45)
+			if err := db.Exec(
+				`INSERT INTO transactions (transaction_code, transaction_date, total_quantity, total_amount, final_amount) VALUES
+				 ('TX-1', ?, 10, 150000, 150000),
+				 ('TX-2', ?, 1, 5000, 5000),
+				 ('TX-3', ?, 1, 5000, 5000),
+				 ('TX-OLD', ?, 5, 75000, 75000)`,
+				now, now, now, old,
+			).Error; err != nil {
+				t.Fatalf("gagal memasukkan transaksi tes: %v", err)
+			}
+			var tx1, tx2, tx3, txOld uint
+			for code, dest := range map[string]*uint{"TX-1": &tx1, "TX-2": &tx2, "TX-3": &tx3, "TX-OLD": &txOld} {
+				if err := db.Raw("SELECT id FROM transactions WHERE transaction_code = ?", code).Scan(dest).Error; err != nil {
+					t.Fatalf("gagal membaca transaksi tes %s: %v", code, err)
+				}
+			}
+
+			if err := db.Exec(
+				`INSERT INTO transaction_items (transaction_id, product_id, product_unit_id, quantity, quantity_base, price_at_sale, cost_price, subtotal) VALUES
+				 (?, ?, ?, 10, 10, 15000, 10000, 150000),
+				 (?, ?, ?, 1, 1, 5000, 3000, 5000),
+				 (?, ?, ?, 1, 1, 5000, 3000, 5000),
+				 (?, ?, ?, 5, 5, 15000, 10000, 75000)`,
+				tx1, p1.ID, u1.ID,
+				tx2, p2.ID, u2.ID,
+				tx3, p2.ID, u2.ID,
+				txOld, p1.ID, u1.ID,
+			).Error; err != nil {
+				t.Fatalf("gagal memasukkan item transaksi tes: %v", err)
+			}
+
+			r := SetupRouter()
+			req := httptest.NewRequest(http.MethodGet, "/api/public/products?urut=terlaris", nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, ingin 200", w.Code)
+			}
+			var resp publiccatalog.PaginatedProductsResponse
+			if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("gagal parse JSON products: %v", err)
+			}
+			want := []expectedProduct{{ID: p2.ID, Name: p2.Name}, {ID: p1.ID, Name: p1.Name}}
+			if resp.Total != int64(len(want)) {
+				t.Fatalf("total terlaris = %d, diharapkan %d; produk dikembalikan = %s, diharapkan = %s (produk tersembunyi id=%d nama=%q harus dikecualikan)",
+					resp.Total, len(want), formatProductDTOs(resp.Items), formatExpectedProducts(want), p3.ID, p3.Name)
+			}
+			assertProductList(t, "urut=terlaris", resp.Items, want)
+
+			if resp.Items[0].KategoriID != nil || resp.Items[0].KategoriNama != nil {
+				t.Errorf("produk id=%s nama=%q tanpa kategori harus memiliki kategoriId/kategoriNama nil", resp.Items[0].ID, resp.Items[0].Nama)
+			}
+			if resp.Items[1].Satuan[0].Stok != 10 {
+				t.Errorf("produk id=%s nama=%q: stok satuan dasar 10.9 harus dibulatkan ke bawah menjadi 10, dapat %d",
+					resp.Items[1].ID, resp.Items[1].Nama, resp.Items[1].Satuan[0].Stok)
+			}
+			if resp.Items[1].Satuan[1].Stok != 2 || !resp.Items[1].Satuan[1].Menipis {
+				t.Errorf("produk id=%s nama=%q: stok dus harus 2 dengan menipis=true, dapat %+v",
+					resp.Items[1].ID, resp.Items[1].Nama, resp.Items[1].Satuan[1])
+			}
+		})
 	})
 
 	t.Run("q hanya mencari pada nama produk, bukan deskripsi", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/public/products?q=tersembunyi", nil)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			uPcs := mustCreateUnit(t, db, "pcs")
+			p := product.Product{
+				Name:        "Beras Super",
+				Description: strPtr("mengandung kata tersembunyi"),
+				Stock:       decimal.RequireFromString("10"),
+			}
+			mustCreateProduct(t, db, &p)
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: p.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(15000), IsBaseUnit: true, IsActive: true,
+			})
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d, ingin 200", w.Code)
-		}
-		var resp publiccatalog.PaginatedProductsResponse
-		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-			t.Fatalf("gagal parse JSON: %v", err)
-		}
-		if resp.Total != 0 || len(resp.Items) != 0 {
-			t.Fatalf("pencarian kata di deskripsi seharusnya 0 hasil, dapat %d", resp.Total)
-		}
+			r := SetupRouter()
+			req := httptest.NewRequest(http.MethodGet, "/api/public/products?q=tersembunyi", nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, ingin 200", w.Code)
+			}
+			var resp publiccatalog.PaginatedProductsResponse
+			if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("gagal parse JSON: %v", err)
+			}
+			if resp.Total != 0 || len(resp.Items) != 0 {
+				t.Fatalf("pencarian kata di deskripsi produk id=%d nama=%q seharusnya 0 hasil; total = %d, produk dikembalikan = %s, diharapkan []",
+					p.ID, p.Name, resp.Total, formatProductDTOs(resp.Items))
+			}
+		})
 	})
 
 	t.Run("detail produk tanpa satuan aktif mengembalikan 404", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/public/products/%d", p3.ID), nil)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			uPcs := mustCreateUnit(t, db, "pcs")
+			p3 := product.Product{Name: "Produk Tanpa Satuan Aktif", Stock: decimal.RequireFromString("5")}
+			mustCreateProduct(t, db, &p3)
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: p3.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(9000), IsBaseUnit: true, IsActive: false,
+			})
 
-		if w.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, ingin 404", w.Code)
-		}
+			r := SetupRouter()
+			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/public/products/%d", p3.ID), nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, ingin 404 untuk produk tersembunyi id=%d nama=%q", w.Code, p3.ID, p3.Name)
+			}
+		})
 	})
 
 	t.Run("termurah dan termahal memakai harga satuan tampil dan deterministik", func(t *testing.T) {
-		uPack := unit.Unit{Name: "pack"}
-		if err := gormDB.Create(&uPack).Error; err != nil {
-			t.Fatalf("gagal membuat satuan pack: %v", err)
-		}
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			uPcs := mustCreateUnit(t, db, "pcs")
+			uDus := mustCreateUnit(t, db, "dus")
+			uPack := mustCreateUnit(t, db, "pack")
 
-		// pHabisPertama: satuan id kecil (conv=5, harga=1000) habis karena stock=2;
-		// satuan tampil harus satuan id berikutnya berstok > 0 (conv=1, harga=8000).
-		pHabisPertama := product.Product{Name: "Satuan Awal Habis", Stock: decimal.RequireFromString("2")}
-		// pSemuaHabisA dan pSemuaHabisB: semua satuan habis; fallback ke satuan layak jual id terkecil (harga=8000).
-		// Urutan di antara keduanya dan pHabisPertama harus deterministik menurut id DESC.
-		pSemuaHabisA := product.Product{Name: "Semua Habis A", Stock: decimal.Zero}
-		pSemuaHabisB := product.Product{Name: "Semua Habis B", Stock: decimal.Zero}
-		// pPalingMahal: satuan id kecil (harga=20000, berstok) dipakai walau ada satuan lain lebih murah (harga=1000).
-		pPalingMahal := product.Product{Name: "Satuan Tampil Mahal", Stock: decimal.RequireFromString("5")}
+			// pMurah: pembanding termurah (5000).
+			pMurah := product.Product{Name: "Garam Halus", Stock: decimal.RequireFromString("3")}
+			// pMahal: harga tampil 15000, punya satuan lebih mahal yang tidak habis.
+			pMahal := product.Product{Name: "Beras Super", Stock: decimal.RequireFromString("10.9")}
+			// pHabisPertama: satuan id kecil (conv=5, harga=1000) habis karena stock=2;
+			// satuan tampil harus satuan id berikutnya berstok > 0 (conv=1, harga=8000).
+			pHabisPertama := product.Product{Name: "Satuan Awal Habis", Stock: decimal.RequireFromString("2")}
+			// pSemuaHabisA dan pSemuaHabisB: semua satuan habis; fallback ke satuan layak jual id terkecil (harga=8000).
+			// Urutan di antara keduanya dan pHabisPertama harus deterministik menurut id DESC.
+			pSemuaHabisA := product.Product{Name: "Semua Habis A", Stock: decimal.Zero}
+			pSemuaHabisB := product.Product{Name: "Semua Habis B", Stock: decimal.Zero}
+			// pPalingMahal: satuan id kecil (harga=20000, berstok) dipakai walau ada satuan lain lebih murah (harga=1000).
+			pPalingMahal := product.Product{Name: "Satuan Tampil Mahal", Stock: decimal.RequireFromString("5")}
+			// pTersembunyi: hanya punya satuan nonaktif berharga 1, harus tetap dikecualikan.
+			pTersembunyi := product.Product{Name: "Produk Tersembunyi", Stock: decimal.RequireFromString("100")}
 
-		for _, p := range []*product.Product{&pHabisPertama, &pSemuaHabisA, &pSemuaHabisB, &pPalingMahal} {
-			if err := gormDB.Create(p).Error; err != nil {
-				t.Fatalf("gagal membuat produk %s: %v", p.Name, err)
+			for _, p := range []*product.Product{&pMurah, &pMahal, &pHabisPertama, &pSemuaHabisA, &pSemuaHabisB, &pPalingMahal, &pTersembunyi} {
+				mustCreateProduct(t, db, p)
 			}
-		}
 
-		extraUnits := []product.ProductUnit{
-			// pHabisPertama
-			{ProductID: pHabisPertama.ID, UnitID: uDus.ID, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(1000), IsActive: true},
-			{ProductID: pHabisPertama.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(8000), IsBaseUnit: true, IsActive: true},
-			// pSemuaHabisA
-			{ProductID: pSemuaHabisA.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(8000), IsBaseUnit: true, IsActive: true},
-			{ProductID: pSemuaHabisA.ID, UnitID: uPack.ID, ConversionToBase: decimal.RequireFromString("2"), SellPrice: uintPtr(12000), IsActive: true},
-			// pSemuaHabisB
-			{ProductID: pSemuaHabisB.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(8000), IsBaseUnit: true, IsActive: true},
-			// pPalingMahal
-			{ProductID: pPalingMahal.ID, UnitID: uDus.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(20000), IsBaseUnit: true, IsActive: true},
-			{ProductID: pPalingMahal.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(1000), IsActive: true},
-		}
-		if err := gormDB.Create(&extraUnits).Error; err != nil {
-			t.Fatalf("gagal membuat satuan tambahan: %v", err)
-		}
-
-		// Termurah: p2 (5000), seri 8000 dengan id DESC (pSemuaHabisB, pSemuaHabisA, pHabisPertama), p1 (15000), pPalingMahal (20000).
-		req := httptest.NewRequest(http.MethodGet, "/api/public/products?urut=termurah", nil)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("termurah status = %d, ingin 200", w.Code)
-		}
-		var asc publiccatalog.PaginatedProductsResponse
-		if err := json.Unmarshal(w.Body.Bytes(), &asc); err != nil {
-			t.Fatalf("gagal parse JSON termurah: %v", err)
-		}
-		wantAsc := []string{"Garam Halus", "Semua Habis B", "Semua Habis A", "Satuan Awal Habis", "Beras Super", "Satuan Tampil Mahal"}
-		if len(asc.Items) != len(wantAsc) {
-			t.Fatalf("len termurah = %d, ingin %d", len(asc.Items), len(wantAsc))
-		}
-		for i, want := range wantAsc {
-			if asc.Items[i].Nama != want {
-				t.Errorf("termurah[%d] = %q, ingin %q", i, asc.Items[i].Nama, want)
+			extraUnits := []product.ProductUnit{
+				// pMurah
+				{ProductID: pMurah.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(5000), IsBaseUnit: true, IsActive: true},
+				// pMahal
+				{ProductID: pMahal.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(15000), IsBaseUnit: true, IsActive: true},
+				{ProductID: pMahal.ID, UnitID: uDus.ID, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(70000), IsActive: true},
+				// pHabisPertama
+				{ProductID: pHabisPertama.ID, UnitID: uDus.ID, ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(1000), IsActive: true},
+				{ProductID: pHabisPertama.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(8000), IsBaseUnit: true, IsActive: true},
+				// pSemuaHabisA
+				{ProductID: pSemuaHabisA.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(8000), IsBaseUnit: true, IsActive: true},
+				{ProductID: pSemuaHabisA.ID, UnitID: uPack.ID, ConversionToBase: decimal.RequireFromString("2"), SellPrice: uintPtr(12000), IsActive: true},
+				// pSemuaHabisB
+				{ProductID: pSemuaHabisB.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(8000), IsBaseUnit: true, IsActive: true},
+				// pPalingMahal
+				{ProductID: pPalingMahal.ID, UnitID: uDus.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(20000), IsBaseUnit: true, IsActive: true},
+				{ProductID: pPalingMahal.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(1000), IsActive: true},
+				// pTersembunyi
+				{ProductID: pTersembunyi.ID, UnitID: uPcs.ID, ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(1), IsBaseUnit: true, IsActive: false},
 			}
-		}
-
-		// Termahal: pPalingMahal (20000), p1 (15000), seri 8000 dengan id DESC (pSemuaHabisB, pSemuaHabisA, pHabisPertama), p2 (5000).
-		req = httptest.NewRequest(http.MethodGet, "/api/public/products?urut=termahal", nil)
-		w = httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("termahal status = %d, ingin 200", w.Code)
-		}
-		var desc publiccatalog.PaginatedProductsResponse
-		if err := json.Unmarshal(w.Body.Bytes(), &desc); err != nil {
-			t.Fatalf("gagal parse JSON termahal: %v", err)
-		}
-		wantDesc := []string{"Satuan Tampil Mahal", "Beras Super", "Semua Habis B", "Semua Habis A", "Satuan Awal Habis", "Garam Halus"}
-		if len(desc.Items) != len(wantDesc) {
-			t.Fatalf("len termahal = %d, ingin %d", len(desc.Items), len(wantDesc))
-		}
-		for i, want := range wantDesc {
-			if desc.Items[i].Nama != want {
-				t.Errorf("termahal[%d] = %q, ingin %q", i, desc.Items[i].Nama, want)
+			for i := range extraUnits {
+				mustCreateProductUnit(t, db, &extraUnits[i])
 			}
-		}
+
+			r := SetupRouter()
+
+			// Termurah: pMurah (5000), seri 8000 dengan id DESC (pSemuaHabisB, pSemuaHabisA, pHabisPertama), pMahal (15000), pPalingMahal (20000).
+			asc := fetchPublicProducts(t, r, "/api/public/products?urut=termurah")
+			wantAsc := []expectedProduct{
+				{ID: pMurah.ID, Name: pMurah.Name},
+				{ID: pSemuaHabisB.ID, Name: pSemuaHabisB.Name},
+				{ID: pSemuaHabisA.ID, Name: pSemuaHabisA.Name},
+				{ID: pHabisPertama.ID, Name: pHabisPertama.Name},
+				{ID: pMahal.ID, Name: pMahal.Name},
+				{ID: pPalingMahal.ID, Name: pPalingMahal.Name},
+			}
+			if asc.Total != int64(len(wantAsc)) {
+				t.Fatalf("total termurah = %d, diharapkan %d; produk dikembalikan = %s, diharapkan = %s (produk tersembunyi id=%d nama=%q harus dikecualikan)",
+					asc.Total, len(wantAsc), formatProductDTOs(asc.Items), formatExpectedProducts(wantAsc), pTersembunyi.ID, pTersembunyi.Name)
+			}
+			assertProductList(t, "termurah", asc.Items, wantAsc)
+
+			// Termahal: pPalingMahal (20000), pMahal (15000), seri 8000 dengan id DESC (pSemuaHabisB, pSemuaHabisA, pHabisPertama), pMurah (5000).
+			desc := fetchPublicProducts(t, r, "/api/public/products?urut=termahal")
+			wantDesc := []expectedProduct{
+				{ID: pPalingMahal.ID, Name: pPalingMahal.Name},
+				{ID: pMahal.ID, Name: pMahal.Name},
+				{ID: pSemuaHabisB.ID, Name: pSemuaHabisB.Name},
+				{ID: pSemuaHabisA.ID, Name: pSemuaHabisA.Name},
+				{ID: pHabisPertama.ID, Name: pHabisPertama.Name},
+				{ID: pMurah.ID, Name: pMurah.Name},
+			}
+			if desc.Total != int64(len(wantDesc)) {
+				t.Fatalf("total termahal = %d, diharapkan %d; produk dikembalikan = %s, diharapkan = %s (produk tersembunyi id=%d nama=%q harus dikecualikan)",
+					desc.Total, len(wantDesc), formatProductDTOs(desc.Items), formatExpectedProducts(wantDesc), pTersembunyi.ID, pTersembunyi.Name)
+			}
+			assertProductList(t, "termahal", desc.Items, wantDesc)
+		})
+	})
+
+	t.Run("terlaris seri memprioritaskan satuan tampil berstok lalu id DESC", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			uPcs := mustCreateUnit(t, db, "pcs")
+
+			pHabisLama := product.Product{Name: "Habis Lama", Stock: decimal.Zero}
+			pAdaLama := product.Product{Name: "Ada Lama", Stock: decimal.RequireFromString("1")}
+			pHabisBaru := product.Product{Name: "Habis Baru", Stock: decimal.Zero}
+			pAdaBaru := product.Product{Name: "Ada Baru", Stock: decimal.RequireFromString("1")}
+			for _, p := range []*product.Product{&pHabisLama, &pAdaLama, &pHabisBaru, &pAdaBaru} {
+				mustCreateProduct(t, db, p)
+				mustCreateProductUnit(t, db, &product.ProductUnit{
+					ProductID: p.ID, UnitID: uPcs.ID,
+					ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(1000), IsBaseUnit: true, IsActive: true,
+				})
+			}
+
+			r := SetupRouter()
+			resp := fetchPublicProducts(t, r, "/api/public/products?urut=terlaris")
+			want := []expectedProduct{
+				{ID: pAdaBaru.ID, Name: pAdaBaru.Name},
+				{ID: pAdaLama.ID, Name: pAdaLama.Name},
+				{ID: pHabisBaru.ID, Name: pHabisBaru.Name},
+				{ID: pHabisLama.ID, Name: pHabisLama.Name},
+			}
+			if resp.Total != int64(len(want)) {
+				t.Fatalf("total terlaris = %d, diharapkan %d; produk dikembalikan = %s, diharapkan = %s",
+					resp.Total, len(want), formatProductDTOs(resp.Items), formatExpectedProducts(want))
+			}
+			assertProductList(t, "terlaris seri", resp.Items, want)
+		})
+	})
+}
+
+func TestPublicCatalogEligibilityIntegration(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	gormDB, sqlDB, _ := openTestMySQL(t)
+	resetAndRunMigrations(t, sqlDB)
+
+	prevDB := config.DB
+	config.DB = gormDB
+	t.Cleanup(func() {
+		config.DB = prevDB
+	})
+
+	uintPtr := func(v uint) *uint { return &v }
+
+	t.Run("kategori dengan produk yang hanya punya satuan nonaktif tidak dihitung", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			cat := mustCreateCategory(t, db, "Sabun Nonaktif")
+			uPcs := mustCreateUnit(t, db, "pcs")
+			p := product.Product{Name: "Sabun Nonaktif", Stock: decimal.RequireFromString("10"), IDKategori: &cat.ID}
+			mustCreateProduct(t, db, &p)
+			unitRow := product.ProductUnit{
+				ProductID: p.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(3500), IsBaseUnit: true, IsActive: false,
+			}
+			mustCreateProductUnit(t, db, &unitRow)
+
+			var isActive bool
+			if err := db.Raw("SELECT is_active FROM product_units WHERE id = ?", unitRow.ID).Scan(&isActive).Error; err != nil {
+				t.Fatalf("gagal memeriksa fixture satuan id=%d produk id=%d nama=%q: %v", unitRow.ID, p.ID, p.Name, err)
+			}
+			if isActive {
+				t.Fatalf("fixture satuan id=%d produk id=%d nama=%q tersimpan aktif; harusnya nonaktif", unitRow.ID, p.ID, p.Name)
+			}
+
+			r := SetupRouter()
+			cats := fetchPublicCategories(t, r)
+			catGot, ok := findCategoryByID(cats, cat.ID)
+			if !ok || catGot.JumlahProduk != 0 {
+				t.Fatalf("kategori id=%d nama=%q: jumlahProduk = %d (ditemukan=%v), diharapkan 0 untuk produk id=%d nama=%q bersatuan nonaktif",
+					cat.ID, cat.Name, catGot.JumlahProduk, ok, p.ID, p.Name)
+			}
+
+			resp := fetchPublicProducts(t, r, "/api/public/products")
+			if resp.Total != 0 || len(resp.Items) != 0 {
+				t.Fatalf("daftar produk: total = %d, produk dikembalikan = %s, diharapkan [] untuk produk id=%d nama=%q bersatuan nonaktif",
+					resp.Total, formatProductDTOs(resp.Items), p.ID, p.Name)
+			}
+
+			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/public/products/%d", p.ID), nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("detail produk id=%d nama=%q status = %d, diharapkan 404", p.ID, p.Name, w.Code)
+			}
+		})
+	})
+
+	t.Run("kategori dengan produk yang hanya punya satuan tanpa harga tidak dihitung", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			cat := mustCreateCategory(t, db, "Sabun Tanpa Harga")
+			uPcs := mustCreateUnit(t, db, "pcs")
+			p := product.Product{Name: "Sabun Tanpa Harga", Stock: decimal.RequireFromString("10"), IDKategori: &cat.ID}
+			mustCreateProduct(t, db, &p)
+			unitRow := product.ProductUnit{
+				ProductID: p.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: nil, IsBaseUnit: true, IsActive: true,
+			}
+			mustCreateProductUnit(t, db, &unitRow)
+
+			var sellPriceIsNull bool
+			if err := db.Raw("SELECT sell_price IS NULL FROM product_units WHERE id = ?", unitRow.ID).Scan(&sellPriceIsNull).Error; err != nil {
+				t.Fatalf("gagal memeriksa fixture satuan id=%d produk id=%d nama=%q: %v", unitRow.ID, p.ID, p.Name, err)
+			}
+			if !sellPriceIsNull {
+				t.Fatalf("fixture satuan id=%d produk id=%d nama=%q tidak tersimpan dengan sell_price NULL", unitRow.ID, p.ID, p.Name)
+			}
+
+			r := SetupRouter()
+			cats := fetchPublicCategories(t, r)
+			catGot, ok := findCategoryByID(cats, cat.ID)
+			if !ok || catGot.JumlahProduk != 0 {
+				t.Fatalf("kategori id=%d nama=%q: jumlahProduk = %d (ditemukan=%v), diharapkan 0 untuk produk id=%d nama=%q bersatuan tanpa harga",
+					cat.ID, cat.Name, catGot.JumlahProduk, ok, p.ID, p.Name)
+			}
+
+			resp := fetchPublicProducts(t, r, "/api/public/products")
+			if resp.Total != 0 || len(resp.Items) != 0 {
+				t.Fatalf("daftar produk: total = %d, produk dikembalikan = %s, diharapkan [] untuk produk id=%d nama=%q bersatuan tanpa harga",
+					resp.Total, formatProductDTOs(resp.Items), p.ID, p.Name)
+			}
+
+			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/public/products/%d", p.ID), nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("detail produk id=%d nama=%q status = %d, diharapkan 404", p.ID, p.Name, w.Code)
+			}
+		})
+	})
+
+	t.Run("produk dengan satu satuan nonaktif dan satu satuan aktif dihitung tepat satu kali", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			cat := mustCreateCategory(t, db, "Sabun Campuran")
+			uPcs := mustCreateUnit(t, db, "pcs")
+			uDus := mustCreateUnit(t, db, "dus")
+			p := product.Product{Name: "Sabun Campuran", Stock: decimal.RequireFromString("10"), IDKategori: &cat.ID}
+			mustCreateProduct(t, db, &p)
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: p.ID, UnitID: uDus.ID,
+				ConversionToBase: decimal.RequireFromString("5"), SellPrice: uintPtr(15000), IsActive: false,
+			})
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: p.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(3500), IsBaseUnit: true, IsActive: true,
+			})
+
+			r := SetupRouter()
+			cats := fetchPublicCategories(t, r)
+			catGot, ok := findCategoryByID(cats, cat.ID)
+			if !ok || catGot.JumlahProduk != 1 {
+				t.Fatalf("kategori id=%d nama=%q: jumlahProduk = %d (ditemukan=%v), diharapkan 1 untuk produk id=%d nama=%q (satu satuan aktif)",
+					cat.ID, cat.Name, catGot.JumlahProduk, ok, p.ID, p.Name)
+			}
+
+			resp := fetchPublicProducts(t, r, "/api/public/products")
+			want := []expectedProduct{{ID: p.ID, Name: p.Name}}
+			if resp.Total != 1 {
+				t.Fatalf("daftar produk: total = %d, diharapkan 1; produk dikembalikan = %s, diharapkan = %s",
+					resp.Total, formatProductDTOs(resp.Items), formatExpectedProducts(want))
+			}
+			assertProductList(t, "daftar produk", resp.Items, want)
+			if len(resp.Items) == 1 && len(resp.Items[0].Satuan) != 1 {
+				t.Fatalf("produk id=%d nama=%q: satuan dikembalikan = %+v, diharapkan hanya 1 satuan aktif", p.ID, p.Name, resp.Items[0].Satuan)
+			}
+
+			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/public/products/%d", p.ID), nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("detail produk id=%d nama=%q status = %d, diharapkan 200", p.ID, p.Name, w.Code)
+			}
+		})
+	})
+
+	t.Run("kategori yang semua produknya tersembunyi memiliki jumlahProduk 0", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			cat := mustCreateCategory(t, db, "Kategori Tersembunyi")
+			uPcs := mustCreateUnit(t, db, "pcs")
+
+			pNonaktif := product.Product{Name: "Tersembunyi Nonaktif", Stock: decimal.RequireFromString("5"), IDKategori: &cat.ID}
+			pTanpaHarga := product.Product{Name: "Tersembunyi Tanpa Harga", Stock: decimal.RequireFromString("5"), IDKategori: &cat.ID}
+			mustCreateProduct(t, db, &pNonaktif)
+			mustCreateProduct(t, db, &pTanpaHarga)
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: pNonaktif.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: uintPtr(3500), IsBaseUnit: true, IsActive: false,
+			})
+			mustCreateProductUnit(t, db, &product.ProductUnit{
+				ProductID: pTanpaHarga.ID, UnitID: uPcs.ID,
+				ConversionToBase: decimal.RequireFromString("1"), SellPrice: nil, IsBaseUnit: true, IsActive: true,
+			})
+
+			r := SetupRouter()
+			cats := fetchPublicCategories(t, r)
+			catGot, ok := findCategoryByID(cats, cat.ID)
+			if !ok {
+				t.Fatalf("kategori id=%d nama=%q tidak dikembalikan; categories = %+v", cat.ID, cat.Name, cats)
+			}
+			if catGot.JumlahProduk != 0 {
+				t.Fatalf("kategori id=%d nama=%q: jumlahProduk = %d, diharapkan 0; produk tersembunyi id=%d nama=%q dan id=%d nama=%q",
+					cat.ID, cat.Name, catGot.JumlahProduk, pNonaktif.ID, pNonaktif.Name, pTanpaHarga.ID, pTanpaHarga.Name)
+			}
+
+			resp := fetchPublicProducts(t, r, "/api/public/products")
+			if resp.Total != 0 || len(resp.Items) != 0 {
+				t.Fatalf("daftar produk: total = %d, produk dikembalikan = %s, diharapkan [] untuk kategori id=%d nama=%q yang semua produknya tersembunyi",
+					resp.Total, formatProductDTOs(resp.Items), cat.ID, cat.Name)
+			}
+		})
 	})
 }

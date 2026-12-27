@@ -24,11 +24,29 @@ func NewGormRepository() Repository {
 	return &gormRepository{}
 }
 
-const activePricedUnitExistsSQL = `EXISTS (
+// layakTampilConditionSQL adalah satu-satunya definisi produk yang layak tampil
+// di katalog publik: belum dihapus dan punya minimal satu satuan aktif berharga.
+// Seluruh kueri katalog (daftar, detail, hitungan kategori) memakai alias "p".
+const layakTampilConditionSQL = `p.deleted_at IS NULL AND EXISTS (
 	SELECT 1 FROM product_units pu
 	WHERE pu.product_id = p.id
 	  AND pu.is_active = 1
 	  AND pu.sell_price IS NOT NULL
+)`
+
+func scopeLayakTampil(db *gorm.DB) *gorm.DB {
+	return db.Where(layakTampilConditionSQL)
+}
+
+// displayUnitInStockSQL bernilai true bila satuan yang tampil (kriteria yang sama
+// dengan displayUnitPriceSQL) memiliki stok tersedia > 0.
+const displayUnitInStockSQL = `EXISTS (
+	SELECT 1 FROM product_units pu
+	WHERE pu.product_id = p.id
+	  AND pu.is_active = 1
+	  AND pu.sell_price IS NOT NULL
+	  AND pu.conversion_to_base > 0
+	  AND p.stock >= pu.conversion_to_base
 )`
 
 const displayUnitPriceSQL = `COALESCE(
@@ -67,14 +85,7 @@ func (r *gormRepository) ListCategories() ([]CategoryDTO, error) {
 	err := config.DB.
 		Table("categories AS c").
 		Select("c.id, c.name, COUNT(DISTINCT p.id) AS product_count").
-		Joins(`LEFT JOIN products p ON p.id_kategori = c.id
-			AND p.deleted_at IS NULL
-			AND EXISTS (
-				SELECT 1 FROM product_units pu
-				WHERE pu.product_id = p.id
-				  AND pu.is_active = 1
-				  AND pu.sell_price IS NOT NULL
-			)`).
+		Joins("LEFT JOIN products p ON p.id_kategori = c.id AND " + layakTampilConditionSQL).
 		Group("c.id, c.name").
 		Order("c.name ASC, c.id ASC").
 		Scan(&rows).Error
@@ -96,8 +107,7 @@ func (r *gormRepository) ListCategories() ([]CategoryDTO, error) {
 func (r *gormRepository) buildBaseProductQuery(q ProductListQuery) *gorm.DB {
 	db := config.DB.
 		Table("products AS p").
-		Where("p.deleted_at IS NULL").
-		Where(activePricedUnitExistsSQL)
+		Scopes(scopeLayakTampil)
 
 	if q.CategoryID != nil {
 		db = db.Where("p.id_kategori = ?", *q.CategoryID)
@@ -144,7 +154,7 @@ func (r *gormRepository) ListProducts(q ProductListQuery) ([]product.Product, in
 		cutoff := time.Now().AddDate(0, 0, -30)
 		listDB = listDB.
 			Joins(terlarisJoinSQL, cutoff).
-			Order("COALESCE(sales.tx_count, 0) DESC, p.id DESC")
+			Order("COALESCE(sales.tx_count, 0) DESC, CASE WHEN " + displayUnitInStockSQL + " THEN 0 ELSE 1 END ASC, p.id DESC")
 	}
 
 	var products []product.Product
@@ -164,8 +174,8 @@ func (r *gormRepository) GetProductByID(id uint) (*product.Product, error) {
 		config.DB.
 			Table("products AS p").
 			Select("p.*").
-			Where("p.id = ? AND p.deleted_at IS NULL", id).
-			Where(activePricedUnitExistsSQL),
+			Where("p.id = ?", id).
+			Scopes(scopeLayakTampil),
 	).First(&p).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

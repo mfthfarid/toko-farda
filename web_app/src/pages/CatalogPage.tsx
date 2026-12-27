@@ -95,7 +95,9 @@ export default function CatalogPage() {
     placeholderData: keepPreviousData,
   });
 
-  const categories = categoriesQuery.data?.items ?? [];
+  const categories = (categoriesQuery.data?.items ?? []).filter(
+    (cat) => cat.jumlahProduk > 0,
+  );
   const items = productsQuery.data?.items ?? [];
   const total = productsQuery.data?.total ?? 0;
   const totalPages = countTotalPages(total, PAGE_SIZE);
@@ -275,8 +277,7 @@ export default function CatalogPage() {
               active={kategori === cat.id}
               onClick={() => handleCategoryChange(cat.id)}
             >
-              {cat.nama}
-              {cat.jumlahProduk !== undefined ? ` (${cat.jumlahProduk})` : ''}
+              {cat.nama} ({cat.jumlahProduk})
             </Chip>
           ))}
         </div>
@@ -329,11 +330,9 @@ export default function CatalogPage() {
                       ].join(' ')}
                     >
                       <span className="truncate">{cat.nama}</span>
-                      {cat.jumlahProduk !== undefined && (
-                        <span className="ml-2 text-[12px] text-mute">
-                          {cat.jumlahProduk}
-                        </span>
-                      )}
+                      <span className="ml-2 text-[12px] text-mute">
+                        {cat.jumlahProduk}
+                      </span>
                     </button>
                   </li>
                 );

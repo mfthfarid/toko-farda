@@ -3,7 +3,7 @@ import type { Rupiah } from '../utils/currency';
 export interface Category {
   id: string;
   nama: string;
-  jumlahProduk?: number;
+  jumlahProduk: number;
 }
 
 export interface ProductUnit {
@@ -11,7 +11,8 @@ export interface ProductUnit {
   label: string;
   harga: Rupiah;
   stok: number;
-  isBaseUnit?: boolean;
+  menipis: boolean;
+  isBaseUnit: boolean;
 }
 
 export interface Product {
@@ -21,8 +22,8 @@ export interface Product {
   fotoUrl?: string;
   fotoThumbnailUrl?: string;
   fotoDetailUrl?: string;
-  kategoriId: string;
-  kategoriNama?: string;
+  kategoriId: string | null;
+  kategoriNama: string | null;
   satuan: ProductUnit[];
 }
 
