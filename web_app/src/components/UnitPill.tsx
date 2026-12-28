@@ -4,12 +4,14 @@ export interface UnitPillProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   selected?: boolean;
   outOfStock?: boolean;
+  compact?: boolean;
 }
 
 export function UnitPill({
   label,
   selected = false,
   outOfStock = false,
+  compact = false,
   disabled,
   type = 'button',
   className = '',
@@ -23,7 +25,8 @@ export function UnitPill({
       disabled={isDisabled}
       aria-pressed={selected}
       className={[
-        'inline-flex min-h-10 items-center justify-center rounded-full border px-3 text-[12px] font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        'inline-flex min-h-10 max-w-full items-center justify-center rounded-full border text-[12px] font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        compact ? 'px-2.5 sm:px-3' : 'px-3',
         outOfStock
           ? 'cursor-not-allowed border-line bg-ground text-mute line-through opacity-70'
           : selected

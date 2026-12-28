@@ -1,8 +1,9 @@
 import { Package } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Product } from '../types/api';
 import { cldSrcSet, cldUrl } from '../utils/cloudinary';
+import { DEFAULT_MAX_VISIBLE_UNITS, pickVisibleUnits } from '../utils/units';
 import { PriceText } from './PriceText';
 import { QuantityStepper } from './QuantityStepper';
 import { UnitPill } from './UnitPill';
@@ -39,6 +40,11 @@ export function ProductCard({
 }: ProductCardProps) {
   const firstAvailable =
     product.satuan.find((u) => u.stok > 0) ?? product.satuan[0];
+  // Himpunan pill yang terlihat dihitung sekali dari satuan bawaan agar
+  // tampilan kartu tidak melompat saat pengguna berpindah pilihan satuan.
+  const [defaultUnitId] = useState<string>(
+    () => selectedUnitId ?? firstAvailable?.id ?? '',
+  );
   const [internalUnitId, setInternalUnitId] = useState<string>(
     firstAvailable?.id ?? '',
   );
@@ -46,6 +52,17 @@ export function ProductCard({
   const activeUnitId = selectedUnitId ?? internalUnitId;
   const activeUnit =
     product.satuan.find((u) => u.id === activeUnitId) ?? firstAvailable;
+
+  const { visible: visibleUnits, hiddenCount } = useMemo(
+    () =>
+      pickVisibleUnits(
+        product.satuan,
+        defaultUnitId,
+        DEFAULT_MAX_VISIBLE_UNITS,
+      ),
+    [product.satuan, defaultUnitId],
+  );
+  const detailPath = to ?? `/produk/${product.id}`;
 
   const allOutOfStock = product.satuan.every((u) => u.stok <= 0);
   const currentStock = activeUnit?.stok ?? 0;
@@ -122,16 +139,26 @@ export function ProductCard({
   );
 
   const unitPills = product.satuan.length > 1 && (
-    <div className="flex flex-wrap gap-2">
-      {product.satuan.map((unit) => (
+    <div className="flex min-w-0 flex-wrap gap-2">
+      {visibleUnits.map((unit) => (
         <UnitPill
           key={unit.id}
           label={unit.label}
           selected={unit.id === activeUnit?.id}
           outOfStock={unit.stok <= 0}
+          compact
           onClick={() => handleSelectUnit(unit.id)}
         />
       ))}
+      {hiddenCount > 0 && (
+        <Link
+          to={detailPath}
+          aria-label={`Lihat ${hiddenCount} satuan lainnya`}
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-[10px] border border-line bg-ground px-2.5 text-[12px] font-bold whitespace-nowrap text-brand transition-colors hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3"
+        >
+          +{hiddenCount} lagi
+        </Link>
+      )}
     </div>
   );
 
