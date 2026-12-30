@@ -12,6 +12,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
+import { useCartStore } from '../stores/cartStore';
 import type { Product } from '../types/api';
 import { cldSrcSet, cldUrl } from '../utils/cloudinary';
 
@@ -106,6 +107,13 @@ function ProductDetailContent({
 }) {
   const [chosenUnitId, setChosenUnitId] = useState<string | null>(null);
   const [qty, setQty] = useState<number>(1);
+  const [feedback, setFeedback] = useState<{
+    type: 'added' | 'limit';
+    message: string;
+  } | null>(null);
+
+  const cartLines = useCartStore((state) => state.lines);
+  const addItem = useCartStore((state) => state.addItem);
 
   useEffect(() => {
     document.title = `${product.nama} — Toko Farda`;
@@ -121,6 +129,32 @@ function ProductDetailContent({
   const currentStock = activeUnit?.stok ?? 0;
   const isOutOfStock = allOutOfStock || currentStock <= 0;
   const isLowStock = !isOutOfStock && Boolean(activeUnit?.menipis);
+  const existingCartQty = activeUnit
+    ? (cartLines.find(
+        (l) => l.productId === product.id && l.unitId === activeUnit.id,
+      )?.qty ?? 0)
+    : 0;
+  const remainingStock = Math.max(0, currentStock - existingCartQty);
+  const maxAddable = remainingStock > 0 ? remainingStock : 1;
+
+  const handleAddToCart = () => {
+    if (!activeUnit || isOutOfStock) return;
+    if (remainingStock <= 0) {
+      setFeedback({
+        type: 'limit',
+        message: `Jumlah di keranjang sudah mencapai batas stok (${currentStock} ${activeUnit.label}).`,
+      });
+      return;
+    }
+    const added = addItem(product.id, activeUnit.id, qty, currentStock);
+    if (added > 0) {
+      setFeedback({
+        type: 'added',
+        message: `${added} ${activeUnit.label} ditambahkan ke keranjang.`,
+      });
+      setQty(1);
+    }
+  };
 
   const imageSource = product.fotoDetailUrl ?? product.fotoUrl;
   const imageUrl = cldUrl(imageSource, { w: 720 });
@@ -219,6 +253,7 @@ function ProductDetailContent({
                     onClick={() => {
                       setChosenUnitId(unit.id);
                       setQty(1);
+                      setFeedback(null);
                     }}
                   />
                 ))}
@@ -260,24 +295,64 @@ function ProductDetailContent({
           )}
 
           {/* Aksi desktop (tidak menempel) */}
-          <div className="hidden items-center gap-3 border-t border-line pt-4 lg:flex">
-            {allOutOfStock || isOutOfStock ? (
-              <Button size="md" disabled fullWidth>
-                Stok Habis
-              </Button>
-            ) : (
-              <>
-                <QuantityStepper
-                  value={qty}
-                  max={currentStock}
-                  mode="cart"
-                  itemName={product.nama}
-                  onChange={setQty}
-                />
-                <Button size="md" className="flex-1">
-                  Tambah ke Keranjang
+          <div className="hidden space-y-3 border-t border-line pt-4 lg:block">
+            <div className="flex items-center gap-3">
+              {allOutOfStock || isOutOfStock ? (
+                <Button size="md" disabled fullWidth>
+                  Stok Habis
                 </Button>
-              </>
+              ) : (
+                <>
+                  <QuantityStepper
+                    value={Math.min(qty, maxAddable)}
+                    max={maxAddable}
+                    mode="cart"
+                    disabled={remainingStock <= 0}
+                    itemName={product.nama}
+                    onChange={(next) => {
+                      setQty(next);
+                      setFeedback(null);
+                    }}
+                  />
+                  <Button
+                    size="md"
+                    className="flex-1"
+                    disabled={remainingStock <= 0}
+                    onClick={handleAddToCart}
+                  >
+                    {remainingStock <= 0
+                      ? 'Maks. Stok di Keranjang'
+                      : 'Tambah ke Keranjang'}
+                  </Button>
+                </>
+              )}
+            </div>
+            {existingCartQty > 0 && (
+              <p className="text-[13px] text-mute">
+                Sudah ada{' '}
+                <strong className="font-bold text-ink">
+                  {existingCartQty} {activeUnit?.label}
+                </strong>{' '}
+                di keranjang.{' '}
+                <Link
+                  to="/keranjang"
+                  className="font-bold text-brand hover:underline"
+                >
+                  Lihat Keranjang
+                </Link>
+              </p>
+            )}
+            {feedback && (
+              <p
+                role="status"
+                aria-live="polite"
+                className={[
+                  'text-[13px] font-bold',
+                  feedback.type === 'limit' ? 'text-accent-ink' : 'text-brand',
+                ].join(' ')}
+              >
+                {feedback.message}
+              </p>
             )}
           </div>
         </div>
@@ -285,25 +360,55 @@ function ProductDetailContent({
 
       {/* Bar aksi menempel di bawah layar pada mobile/tablet (bagian 4.1) */}
       <div className="fixed inset-x-0 bottom-14 z-10 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
-        <div className="mx-auto flex max-w-[640px] items-center gap-3">
-          {allOutOfStock || isOutOfStock ? (
-            <Button size="md" disabled fullWidth>
-              Stok Habis
-            </Button>
-          ) : (
-            <>
-              <QuantityStepper
-                value={qty}
-                max={currentStock}
-                mode="cart"
-                itemName={product.nama}
-                onChange={setQty}
-              />
-              <Button size="md" className="flex-1">
-                Tambah ke Keranjang
-              </Button>
-            </>
+        <div className="mx-auto max-w-[640px] space-y-2">
+          {feedback && (
+            <p
+              role="status"
+              aria-live="polite"
+              className={[
+                'text-center text-[12px] font-bold',
+                feedback.type === 'limit' ? 'text-accent-ink' : 'text-brand',
+              ].join(' ')}
+            >
+              {feedback.message}{' '}
+              {feedback.type === 'added' && (
+                <Link to="/keranjang" className="underline">
+                  Lihat Keranjang
+                </Link>
+              )}
+            </p>
           )}
+          <div className="flex items-center gap-3">
+            {allOutOfStock || isOutOfStock ? (
+              <Button size="md" disabled fullWidth>
+                Stok Habis
+              </Button>
+            ) : (
+              <>
+                <QuantityStepper
+                  value={Math.min(qty, maxAddable)}
+                  max={maxAddable}
+                  mode="cart"
+                  disabled={remainingStock <= 0}
+                  itemName={product.nama}
+                  onChange={(next) => {
+                    setQty(next);
+                    setFeedback(null);
+                  }}
+                />
+                <Button
+                  size="md"
+                  className="flex-1"
+                  disabled={remainingStock <= 0}
+                  onClick={handleAddToCart}
+                >
+                  {remainingStock <= 0
+                    ? 'Maks. Stok di Keranjang'
+                    : 'Tambah ke Keranjang'}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

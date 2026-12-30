@@ -14,6 +14,7 @@ export interface ProductCardProps {
   product: Product;
   variant?: 'grid' | 'row';
   quantity?: number;
+  getQuantity?: (unitId: string) => number;
   selectedUnitId?: string;
   onSelectUnit?: (unitId: string) => void;
   onQuantityChange?: (unitId: string, nextQty: number) => void;
@@ -30,7 +31,8 @@ const DEFAULT_GRID_SIZES =
 export function ProductCard({
   product,
   variant = 'grid',
-  quantity = 0,
+  quantity,
+  getQuantity,
   selectedUnitId,
   onSelectUnit,
   onQuantityChange,
@@ -68,6 +70,9 @@ export function ProductCard({
   const currentStock = activeUnit?.stok ?? 0;
   const isOutOfStock = allOutOfStock || currentStock <= 0;
   const isLowStock = !isOutOfStock && Boolean(activeUnit?.menipis);
+  const currentQuantity = activeUnit
+    ? (getQuantity ? getQuantity(activeUnit.id) : (quantity ?? 0))
+    : 0;
 
   const handleSelectUnit = (unitId: string) => {
     setInternalUnitId(unitId);
@@ -166,9 +171,9 @@ export function ProductCard({
     <Button size="sm" variant="secondary" disabled>
       Stok Habis
     </Button>
-  ) : quantity > 0 ? (
+  ) : currentQuantity > 0 ? (
     <QuantityStepper
-      value={quantity}
+      value={currentQuantity}
       max={currentStock}
       mode="card"
       itemName={product.nama}
