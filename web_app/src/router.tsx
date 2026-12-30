@@ -16,7 +16,7 @@ function lazyPlaceholder(title: string): ComponentType {
 const HomePage = lazy(() => import('./pages/HomePage'));
 const CatalogPage = lazy(() => import('./pages/CatalogPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
-const CartPage = lazyPlaceholder('Keranjang Belanja');
+const CartPage = lazy(() => import('./pages/CartPage'));
 const ShippingCheckPage = lazyPlaceholder('Cek Ongkir');
 const AuthPage = lazyPlaceholder('Masuk / Daftar');
 const CheckoutAddressPage = lazyPlaceholder('Alamat Pengiriman');

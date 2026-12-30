@@ -1,6 +1,7 @@
 import { Search, ShoppingCart, User } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCartDetails } from '../../hooks/useCartDetails';
 import { formatRupiah } from '../../utils/currency';
 
 const DESKTOP_NAV = [
@@ -16,6 +17,32 @@ export function Header() {
   const [keyword, setKeyword] = useState(urlQuery);
   const [hideMobileSearch, setHideMobileSearch] = useState(false);
   const lastScrollY = useRef(0);
+  const { itemCount, totals, isLoading } = useCartDetails();
+  const [isCartBumping, setIsCartBumping] = useState(false);
+  const prevCountRef = useRef(itemCount);
+  const prevSubtotalRef = useRef(totals.subtotal);
+
+  useEffect(() => {
+    const changed =
+      itemCount !== prevCountRef.current ||
+      totals.subtotal !== prevSubtotalRef.current;
+    prevCountRef.current = itemCount;
+    prevSubtotalRef.current = totals.subtotal;
+    if (!changed || itemCount === 0) return;
+
+    const rafId = window.requestAnimationFrame(() => setIsCartBumping(true));
+    const timerId = window.setTimeout(() => setIsCartBumping(false), 220);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [itemCount, totals.subtotal]);
+
+  const cartSummaryPrice =
+    isLoading && itemCount > 0 && totals.subtotal === 0
+      ? 'Memuat...'
+      : formatRupiah(totals.subtotal);
+  const cartAriaLabel = `Keranjang belanja, ${itemCount} barang, ${cartSummaryPrice}`;
 
   useEffect(() => {
     setKeyword(urlQuery);
@@ -66,12 +93,23 @@ export function Header() {
 
           <Link
             to="/keranjang"
-            aria-label="Keranjang belanja"
+            aria-label={cartAriaLabel}
             className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line bg-ground px-3 text-[13px] font-bold text-ink lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <ShoppingCart className="h-5 w-5 text-brand" strokeWidth={1.9} aria-hidden="true" />
-            <span>{formatRupiah(0)}</span>
-            <span className="text-[12px] font-medium text-mute">• 0 barang</span>
+            <ShoppingCart
+              className={[
+                'h-5 w-5 text-brand',
+                isCartBumping ? 'animate-cart-bump' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
+            <span className="tabular-nums">{cartSummaryPrice}</span>
+            <span className="text-[12px] font-medium text-mute tabular-nums">
+              • {itemCount} barang
+            </span>
           </Link>
         </div>
 
@@ -126,12 +164,23 @@ export function Header() {
         <div className="hidden items-center gap-2.5 lg:flex">
           <Link
             to="/keranjang"
-            aria-label="Keranjang belanja"
+            aria-label={cartAriaLabel}
             className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line bg-white px-3.5 text-[13px] font-bold text-ink hover:bg-ground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <ShoppingCart className="h-5 w-5 text-brand" strokeWidth={1.9} aria-hidden="true" />
-            <span>{formatRupiah(0)}</span>
-            <span className="text-[12px] font-medium text-mute">• 0 barang</span>
+            <ShoppingCart
+              className={[
+                'h-5 w-5 text-brand',
+                isCartBumping ? 'animate-cart-bump' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
+            <span className="tabular-nums">{cartSummaryPrice}</span>
+            <span className="text-[12px] font-medium text-mute tabular-nums">
+              • {itemCount} barang
+            </span>
           </Link>
 
           <Link

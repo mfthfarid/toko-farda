@@ -17,7 +17,8 @@
     "lucide-react": "^1.91.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

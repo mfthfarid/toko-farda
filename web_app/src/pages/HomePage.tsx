@@ -13,12 +13,19 @@ import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
+import { useCartStore } from '../stores/cartStore';
 
 const HOME_GRID_SIZES =
   '(min-width: 1280px) 288px, (min-width: 1024px) calc((100vw - 128px) / 4), calc((100vw - 80px) / 3)';
 
 export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('semua');
+  const cartLines = useCartStore((state) => state.lines);
+  const setItemQty = useCartStore((state) => state.setItemQty);
+
+  const getCartQty = (productId: string, unitId: string): number =>
+    cartLines.find((l) => l.productId === productId && l.unitId === unitId)
+      ?.qty ?? 0;
 
   useEffect(() => {
     document.title = 'Toko Farda — Belanja Kebutuhan Harian';
@@ -167,6 +174,11 @@ export default function HomePage() {
                   variant="row"
                   to={`/produk/${product.id}`}
                   eager={index < 2}
+                  getQuantity={(unitId) => getCartQty(product.id, unitId)}
+                  onQuantityChange={(unitId, nextQty) => {
+                    const unit = product.satuan.find((u) => u.id === unitId);
+                    setItemQty(product.id, unitId, nextQty, unit?.stok);
+                  }}
                 />
               ))}
             </div>
@@ -181,6 +193,11 @@ export default function HomePage() {
                   to={`/produk/${product.id}`}
                   eager={index < 2}
                   sizes={HOME_GRID_SIZES}
+                  getQuantity={(unitId) => getCartQty(product.id, unitId)}
+                  onQuantityChange={(unitId, nextQty) => {
+                    const unit = product.satuan.find((u) => u.id === unitId);
+                    setItemQty(product.id, unitId, nextQty, unit?.stok);
+                  }}
                 />
               ))}
             </div>

@@ -13,6 +13,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
+import { useCartStore } from '../stores/cartStore';
 import type { ProductSort } from '../types/api';
 import {
   countTotalPages,
@@ -61,6 +62,12 @@ export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const listTopRef = useRef<HTMLDivElement>(null);
+  const cartLines = useCartStore((state) => state.lines);
+  const setItemQty = useCartStore((state) => state.setItemQty);
+
+  const getCartQty = (productId: string, unitId: string): number =>
+    cartLines.find((l) => l.productId === productId && l.unitId === unitId)
+      ?.qty ?? 0;
 
   const kategori = searchParams.get('kategori') ?? '';
   const q = searchParams.get('q') ?? '';
@@ -426,6 +433,11 @@ export default function CatalogPage() {
                     to={`/produk/${product.id}`}
                     eager={hal === 1 && index < 2}
                     sizes={CATALOG_GRID_SIZES}
+                    getQuantity={(unitId) => getCartQty(product.id, unitId)}
+                    onQuantityChange={(unitId, nextQty) => {
+                      const unit = product.satuan.find((u) => u.id === unitId);
+                      setItemQty(product.id, unitId, nextQty, unit?.stok);
+                    }}
                   />
                 ))}
               </div>

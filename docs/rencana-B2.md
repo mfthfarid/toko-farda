@@ -9,7 +9,7 @@
    antar produk (kg, pcs, liter) tidak sebanding. Pengurut kedua id DESC. Periksa dengan
    EXPLAIN; bila perlu usulkan migrasi indeks (mis. pada transactions.transaction_date)
    sebagai berkas terpisah untuk saya setujui.
-3. q hanya mencari pada nama produk, bukan deskripsi (mengurangi hasil yang tidak relevan).
+3. q mencocokkan awalan kata pada nama produk (nama diawali q, atau ada kata berawalan q), huruf besar dan kecil tidak dibedakan. Bila q terisi dan urut tidak dikirim, urutan default adalah relevansi (nama yang diawali q lebih dulu).
 4. Stok per satuan dihitung dengan decimal (shopspring/decimal yang sudah ada), bukan
    float64. floor juga berlaku untuk satuan dasar (stok pecahan dibulatkan ke bawah).
 5. Produk tanpa kategori tetap tampil dengan kategoriId dan kategoriNama bernilai null

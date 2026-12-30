@@ -12,7 +12,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigasi bawah"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="border-t border-line bg-white pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto grid h-14 max-w-[640px] grid-cols-4">
         {MOBILE_TABS.map((tab) => {
