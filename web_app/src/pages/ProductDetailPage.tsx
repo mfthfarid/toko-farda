@@ -15,6 +15,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { useCartStore } from '../stores/cartStore';
 import type { Product } from '../types/api';
 import { cldSrcSet, cldUrl } from '../utils/cloudinary';
+import { formatStokText } from '../utils/stock';
 
 export default function ProductDetailPage() {
   const { id = '' } = useParams();
@@ -162,11 +163,7 @@ function ProductDetailContent({
   const imageSizes =
     '(min-width: 1024px) 520px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)';
 
-  const stockText = isOutOfStock
-    ? 'Stok habis'
-    : isLowStock
-      ? `Stok menipis: tersisa ${currentStock} ${activeUnit?.label ?? ''}`
-      : `Stok tersedia: ${currentStock} ${activeUnit?.label ?? ''}`;
+  const stockText = activeUnit ? formatStokText(activeUnit.stok) : '';
 
   return (
     <div className="space-y-5 pb-20 lg:pb-6">
@@ -272,12 +269,12 @@ function ProductDetailContent({
             )}
             <p
               className={[
-                'text-[13px] font-bold',
+                'min-h-5 text-[13px] leading-5 tabular-nums',
                 isOutOfStock
-                  ? 'text-danger'
+                  ? 'font-bold text-danger'
                   : isLowStock
-                    ? 'text-accent-ink'
-                    : 'text-mute',
+                    ? 'font-bold text-accent-ink'
+                    : 'font-medium text-mute',
               ].join(' ')}
             >
               {stockText}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../types/api';
 import {
+  countCartItems,
   resolveCartItem,
   sanitizeCartLines,
   toPricedCartLines,
@@ -119,5 +120,52 @@ describe('resolveCartItem', () => {
     ];
     const totals = hitungTotal(toPricedCartLines(items), 0);
     expect(totals).toEqual({ subtotal: 137000, ongkir: 0, total: 137000 });
+  });
+});
+
+describe('countCartItems', () => {
+  it('memakai jumlah baris tersimpan saat keranjang kosong atau masih memuat', () => {
+    expect(countCartItems([], 0)).toBe(0);
+
+    const loadingItems = [
+      resolveCartItem(
+        { productId: 'p-1', unitId: 'u-5kg', qty: 1 },
+        { isLoading: false, isError: false, product: sampleProduct },
+      ),
+      resolveCartItem({ productId: 'p-2', unitId: 'u-1', qty: 2 }, undefined),
+    ];
+    expect(countCartItems(loadingItems, 2)).toBe(2);
+  });
+
+  it('hanya menghitung baris yang ikut subtotal setelah data termuat', () => {
+    const items = [
+      resolveCartItem(
+        { productId: 'p-1', unitId: 'u-5kg', qty: 2 },
+        { isLoading: false, isError: false, product: sampleProduct },
+      ),
+      resolveCartItem(
+        { productId: 'p-1', unitId: 'u-10kg', qty: 1 },
+        { isLoading: false, isError: false, product: sampleProduct },
+      ),
+      resolveCartItem(
+        { productId: 'p-hilang', unitId: 'u-1', qty: 1 },
+        { isLoading: false, isError: true, status: 404 },
+      ),
+      resolveCartItem(
+        { productId: 'p-err', unitId: 'u-1', qty: 1 },
+        { isLoading: false, isError: true, status: 500 },
+      ),
+    ];
+    expect(countCartItems(items, 4)).toBe(1);
+  });
+
+  it('tetap menghitung item dengan stok berkurang karena masih ikut subtotal', () => {
+    const items = [
+      resolveCartItem(
+        { productId: 'p-1', unitId: 'u-5kg', qty: 5 },
+        { isLoading: false, isError: false, product: sampleProduct },
+      ),
+    ];
+    expect(countCartItems(items, 1)).toBe(1);
   });
 });
