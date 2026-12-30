@@ -19,14 +19,20 @@ export async function fetchCategories(): Promise<{ items: Category[]; isMockData
   return { items };
 }
 
+export interface FetchRequestOptions {
+  signal?: AbortSignal;
+}
+
 export async function fetchProducts(
   params: ProductListParams = {},
+  options: FetchRequestOptions = {},
 ): Promise<PaginatedResponse<Product>> {
   if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
     const { fetchProductsMock } = await import('./mockAdapter');
     return fetchProductsMock(params);
   }
   return apiFetch<PaginatedResponse<Product>>('/public/products', {
+    signal: options.signal,
     params: {
       hal: params.hal,
       per_hal: params.perHal,

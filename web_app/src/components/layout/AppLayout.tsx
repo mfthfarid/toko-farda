@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useCartStore } from '../../stores/cartStore';
 import { BottomNav } from './BottomNav';
 import { CartBar } from './CartBar';
+import { CatalogSearchProvider } from './CatalogSearchContext';
 import { Header } from './Header';
 
 function PageSkeleton() {
@@ -37,28 +38,30 @@ export function AppLayout() {
     !pathname.startsWith('/produk/');
 
   return (
-    <div className="flex min-h-screen flex-col bg-ground text-ink">
-      <Header />
-      <main
-        className={[
-          'mx-auto w-full max-w-[1280px] flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-7',
-          hideBottomNav
-            ? 'pb-8'
-            : showCartBar
-              ? 'pb-36 lg:pb-10'
-              : 'pb-20 lg:pb-10',
-        ].join(' ')}
-      >
-        <Suspense fallback={<PageSkeleton />}>
-          <Outlet />
-        </Suspense>
-      </main>
-      {!hideBottomNav && (
-        <div className="fixed inset-x-0 bottom-0 z-20 lg:hidden">
-          {showCartBar && <CartBar />}
-          <BottomNav />
-        </div>
-      )}
-    </div>
+    <CatalogSearchProvider>
+      <div className="flex min-h-screen flex-col bg-ground text-ink">
+        <Header />
+        <main
+          className={[
+            'mx-auto w-full max-w-[1280px] flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-7',
+            hideBottomNav
+              ? 'pb-8'
+              : showCartBar
+                ? 'pb-36 lg:pb-10'
+                : 'pb-20 lg:pb-10',
+          ].join(' ')}
+        >
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
+        </main>
+        {!hideBottomNav && (
+          <div className="fixed inset-x-0 bottom-0 z-20 lg:hidden">
+            {showCartBar && <CartBar />}
+            <BottomNav />
+          </div>
+        )}
+      </div>
+    </CatalogSearchProvider>
   );
 }

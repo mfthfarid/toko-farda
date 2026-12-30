@@ -108,3 +108,15 @@ func escapeLikePattern(s string) string {
 	s = strings.ReplaceAll(s, `_`, `\_`)
 	return s
 }
+
+// buildWordPrefixLikePatterns membentuk pola LIKE untuk pencocokan awalan kata
+// pada nama produk (diawali q atau memuat kata berawalan q), tidak peka huruf
+// besar-kecil. Mengembalikan ok=false bila q kosong setelah di-trim.
+func buildWordPrefixLikePatterns(q string) (startsWith, wordPrefix string, ok bool) {
+	trimmed := strings.ToLower(strings.TrimSpace(q))
+	if trimmed == "" {
+		return "", "", false
+	}
+	escaped := escapeLikePattern(trimmed)
+	return escaped + "%", "% " + escaped + "%", true
+}

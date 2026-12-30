@@ -63,6 +63,9 @@ func ParseProductListQuery(getParam func(string) string) (q ProductListQuery, in
 	}
 
 	sort := SortTerlaris
+	if search != "" {
+		sort = SortRelevansi
+	}
 	switch strings.TrimSpace(getParam("urut")) {
 	case SortTermurah:
 		sort = SortTermurah
@@ -72,6 +75,8 @@ func ParseProductListQuery(getParam func(string) string) (q ProductListQuery, in
 		sort = SortTerbaru
 	case SortTerlaris:
 		sort = SortTerlaris
+	case SortRelevansi:
+		sort = SortRelevansi
 	}
 
 	return ProductListQuery{
