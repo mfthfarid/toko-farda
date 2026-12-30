@@ -264,8 +264,30 @@ func TestParseProductListQuery(t *testing.T) {
 		"q":        "  beras  ",
 		"urut":     "acak",
 	}))
-	if invalid || q.Page != 1 || q.PerPage != MaxPerPage || q.CategoryID != nil || q.Query != "beras" || q.Sort != SortTerlaris {
-		t.Errorf("sanitasi query tidak sesuai: %+v invalid=%v", q, invalid)
+	if invalid || q.Page != 1 || q.PerPage != MaxPerPage || q.CategoryID != nil || q.Query != "beras" || q.Sort != SortRelevansi {
+		t.Errorf("sanitasi query dengan q terisi tidak sesuai: %+v invalid=%v", q, invalid)
+	}
+
+	q, invalid = ParseProductListQuery(makeGetter(map[string]string{
+		"urut": "acak",
+	}))
+	if invalid || q.Query != "" || q.Sort != SortTerlaris {
+		t.Errorf("sanitasi query dengan q kosong harus tetap default terlaris: %+v invalid=%v", q, invalid)
+	}
+
+	q, invalid = ParseProductListQuery(makeGetter(map[string]string{
+		"q":    "roma",
+		"urut": "termurah",
+	}))
+	if invalid || q.Query != "roma" || q.Sort != SortTermurah {
+		t.Errorf("urut eksplisit saat q terisi harus dipakai: %+v invalid=%v", q, invalid)
+	}
+
+	q, invalid = ParseProductListQuery(makeGetter(map[string]string{
+		"urut": "relevansi",
+	}))
+	if invalid || q.Query != "" || q.Sort != SortRelevansi {
+		t.Errorf("urut=relevansi harus diterima daftar putih: %+v invalid=%v", q, invalid)
 	}
 
 	q, invalid = ParseProductListQuery(makeGetter(map[string]string{
@@ -281,6 +303,79 @@ func TestParseProductListQuery(t *testing.T) {
 	_, invalid = ParseProductListQuery(makeGetter(map[string]string{"kategori": "bukan-angka"}))
 	if !invalid {
 		t.Errorf("kategori non-numerik harus mengembalikan invalidCategory=true")
+	}
+}
+
+func TestBuildWordPrefixLikePatterns(t *testing.T) {
+	tests := []struct {
+		name           string
+		input          string
+		wantStartsWith string
+		wantWordPrefix string
+		wantOK         bool
+	}{
+		{
+			name:   "kosong",
+			input:  "",
+			wantOK: false,
+		},
+		{
+			name:   "spasi saja",
+			input:  "   \t  ",
+			wantOK: false,
+		},
+		{
+			name:           "huruf besar dan kecil",
+			input:          "Ro",
+			wantStartsWith: "ro%",
+			wantWordPrefix: "% ro%",
+			wantOK:         true,
+		},
+		{
+			name:           "spasi di tepi dan kapital",
+			input:          "  ROMA Kelapa  ",
+			wantStartsWith: "roma kelapa%",
+			wantWordPrefix: "% roma kelapa%",
+			wantOK:         true,
+		},
+		{
+			name:           "escape persen",
+			input:          "100%",
+			wantStartsWith: `100\%%`,
+			wantWordPrefix: `% 100\%%`,
+			wantOK:         true,
+		},
+		{
+			name:           "escape underscore",
+			input:          "A_B",
+			wantStartsWith: `a\_b%`,
+			wantWordPrefix: `% a\_b%`,
+			wantOK:         true,
+		},
+		{
+			name:           "escape backslash",
+			input:          `a\b`,
+			wantStartsWith: `a\\b%`,
+			wantWordPrefix: `% a\\b%`,
+			wantOK:         true,
+		},
+		{
+			name:           "escape gabungan wildcard dan backslash",
+			input:          `  50%_X\Y  `,
+			wantStartsWith: `50\%\_x\\y%`,
+			wantWordPrefix: `% 50\%\_x\\y%`,
+			wantOK:         true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			gotStartsWith, gotWordPrefix, gotOK := buildWordPrefixLikePatterns(tc.input)
+			if gotOK != tc.wantOK || gotStartsWith != tc.wantStartsWith || gotWordPrefix != tc.wantWordPrefix {
+				t.Errorf("buildWordPrefixLikePatterns(%q) = (%q, %q, %v), ingin (%q, %q, %v)",
+					tc.input, gotStartsWith, gotWordPrefix, gotOK, tc.wantStartsWith, tc.wantWordPrefix, tc.wantOK)
+			}
+		})
 	}
 }
 

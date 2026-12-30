@@ -12,10 +12,11 @@ const (
 	CacheControlProducts   = "public, max-age=10, stale-while-revalidate=30"
 	CacheControlCategories = "public, max-age=60, stale-while-revalidate=120"
 
-	SortTerlaris = "terlaris"
-	SortTermurah = "termurah"
-	SortTermahal = "termahal"
-	SortTerbaru  = "terbaru"
+	SortTerlaris  = "terlaris"
+	SortTermurah  = "termurah"
+	SortTermahal  = "termahal"
+	SortTerbaru   = "terbaru"
+	SortRelevansi = "relevansi"
 
 	maxSearchRunes = 100
 )

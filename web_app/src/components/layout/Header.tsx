@@ -1,8 +1,10 @@
-import { Search, ShoppingCart, User } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { ShoppingCart, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useCartDetails } from '../../hooks/useCartDetails';
 import { formatRupiah } from '../../utils/currency';
+import { shouldHideHeaderSearch } from '../../utils/search';
+import { SearchCombobox } from './SearchCombobox';
 
 const DESKTOP_NAV = [
   { to: '/', label: 'Beranda', end: true },
@@ -11,11 +13,10 @@ const DESKTOP_NAV = [
 ];
 
 export function Header() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const urlQuery = searchParams.get('q') ?? '';
-  const [keyword, setKeyword] = useState(urlQuery);
+  const { pathname } = useLocation();
+  const hideSearch = shouldHideHeaderSearch(pathname);
   const [hideMobileSearch, setHideMobileSearch] = useState(false);
+  const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
   const lastScrollY = useRef(0);
   const { itemCount, totals, isLoading } = useCartDetails();
   const [isCartBumping, setIsCartBumping] = useState(false);
@@ -45,13 +46,9 @@ export function Header() {
   const cartAriaLabel = `Keranjang belanja, ${itemCount} barang, ${cartSummaryPrice}`;
 
   useEffect(() => {
-    setKeyword(urlQuery);
-  }, [urlQuery]);
-
-  useEffect(() => {
     const handleScroll = () => {
       const currentY = window.scrollY;
-      if (currentY <= 24) {
+      if (isSearchDropdownOpen || currentY <= 24) {
         setHideMobileSearch(false);
       } else if (currentY > lastScrollY.current + 12) {
         setHideMobileSearch(true);
@@ -63,17 +60,7 @@ export function Header() {
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const trimmed = keyword.trim();
-    if (trimmed) {
-      navigate(`/katalog?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      navigate('/katalog');
-    }
-  };
+  }, [isSearchDropdownOpen]);
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
@@ -133,33 +120,18 @@ export function Header() {
           ))}
         </nav>
 
-        <form
-          role="search"
-          onSubmit={handleSearchSubmit}
-          className={[
-            'flex-1 lg:ml-auto lg:block lg:max-w-[360px]',
-            hideMobileSearch ? 'hidden lg:block' : 'block',
-          ].join(' ')}
-        >
-          <label htmlFor="header-search-input" className="sr-only">
-            Cari produk di Toko Farda
-          </label>
-          <div className="relative flex items-center">
-            <Search
-              className="pointer-events-none absolute left-3.5 h-4 w-4 text-mute"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-            <input
-              id="header-search-input"
-              type="search"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Cari beras, minyak, telur..."
-              className="min-h-11 w-full rounded-[10px] border border-line bg-ground pl-10 pr-3.5 text-[14px] font-medium text-ink placeholder:text-mute focus:border-brand focus:bg-white focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/15"
-            />
+        {!hideSearch ? (
+          <div
+            className={[
+              'flex-1 lg:ml-auto lg:block lg:max-w-[360px]',
+              hideMobileSearch && !isSearchDropdownOpen ? 'hidden lg:block' : 'block',
+            ].join(' ')}
+          >
+            <SearchCombobox onOpenChange={setIsSearchDropdownOpen} />
           </div>
-        </form>
+        ) : (
+          <div className="hidden lg:ml-auto lg:block" />
+        )}
 
         <div className="hidden items-center gap-2.5 lg:flex">
           <Link

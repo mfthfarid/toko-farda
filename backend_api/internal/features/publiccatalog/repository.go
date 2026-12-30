@@ -136,10 +136,13 @@ func (r *gormRepository) buildBaseProductQuery(q ProductListQuery) *gorm.DB {
 	if q.CategoryID != nil {
 		db = db.Where("p.id_kategori = ?", *q.CategoryID)
 	}
-	if q.Query != "" {
-		// Keputusan pemilik toko: pencarian q hanya pada nama produk, bukan deskripsi.
-		pattern := "%" + escapeLikePattern(q.Query) + "%"
-		db = db.Where("p.name LIKE ? ESCAPE '\\\\'", pattern)
+	if startsWith, wordPrefix, ok := buildWordPrefixLikePatterns(q.Query); ok {
+		// Keputusan pemilik toko: pencarian q hanya pada nama produk, bukan deskripsi,
+		// dengan pencocokan awalan kata (huruf besar dan kecil dianggap sama).
+		db = db.Where(
+			"(LOWER(p.name) LIKE ? ESCAPE '\\\\' OR LOWER(p.name) LIKE ? ESCAPE '\\\\')",
+			startsWith, wordPrefix,
+		)
 	}
 	return db
 }
@@ -174,11 +177,16 @@ func (r *gormRepository) ListProducts(q ProductListQuery) ([]product.Product, in
 		listDB = listDB.Order(displayUnitPriceSQL + " DESC, p.id DESC")
 	case SortTerbaru:
 		listDB = listDB.Order("p.id DESC")
+	case SortRelevansi:
+		if startsWith, _, ok := buildWordPrefixLikePatterns(q.Query); ok {
+			listDB = listDB.Order(
+				gorm.Expr("CASE WHEN LOWER(p.name) LIKE ? ESCAPE '\\\\' THEN 0 ELSE 1 END ASC, p.name ASC, p.id ASC", startsWith),
+			)
+			break
+		}
+		listDB = applyTerlarisOrder(listDB)
 	default:
-		cutoff := time.Now().AddDate(0, 0, -30)
-		listDB = listDB.
-			Joins(terlarisJoinSQL, cutoff).
-			Order("COALESCE(sales.tx_count, 0) DESC, CASE WHEN " + displayUnitInStockSQL + " THEN 0 ELSE 1 END ASC, p.id DESC")
+		listDB = applyTerlarisOrder(listDB)
 	}
 
 	var products []product.Product
@@ -190,6 +198,13 @@ func (r *gormRepository) ListProducts(q ProductListQuery) ([]product.Product, in
 		return nil, 0, err
 	}
 	return products, total, nil
+}
+
+func applyTerlarisOrder(db *gorm.DB) *gorm.DB {
+	cutoff := time.Now().AddDate(0, 0, -30)
+	return db.
+		Joins(terlarisJoinSQL, cutoff).
+		Order("COALESCE(sales.tx_count, 0) DESC, CASE WHEN " + displayUnitInStockSQL + " THEN 0 ELSE 1 END ASC, p.id DESC")
 }
 
 func (r *gormRepository) GetProductByID(id uint) (*product.Product, error) {

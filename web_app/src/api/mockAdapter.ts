@@ -170,7 +170,10 @@ export function fetchProductsMock(
 
   if (q && q.trim() !== '') {
     const keyword = q.trim().toLowerCase();
-    filtered = filtered.filter((p) => p.nama.toLowerCase().includes(keyword));
+    filtered = filtered.filter((p) => {
+      const lower = p.nama.toLowerCase();
+      return lower.startsWith(keyword) || lower.includes(` ${keyword}`);
+    });
   }
 
   if (urut === 'termurah') {

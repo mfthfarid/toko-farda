@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -1067,6 +1068,118 @@ func TestPublicCatalogEligibilityIntegration(t *testing.T) {
 			if resp.Total != 0 || len(resp.Items) != 0 {
 				t.Fatalf("daftar produk: total = %d, produk dikembalikan = %s, diharapkan [] untuk kategori id=%d nama=%q yang semua produknya tersembunyi",
 					resp.Total, formatProductDTOs(resp.Items), cat.ID, cat.Name)
+			}
+		})
+	})
+
+	t.Run("pencarian q awalan kata, relevansi default, urut eksplisit, dan escape wildcard", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			uPcs := mustCreateUnit(t, db, "pcs")
+
+			addProduct := func(name string, price uint) product.Product {
+				p := product.Product{
+					Name:  name,
+					Stock: decimal.RequireFromString("10"),
+				}
+				mustCreateProduct(t, db, &p)
+				mustCreateProductUnit(t, db, &product.ProductUnit{
+					ProductID:        p.ID,
+					UnitID:           uPcs.ID,
+					ConversionToBase: decimal.RequireFromString("1"),
+					SellPrice:        uintPtr(price),
+					IsBaseUnit:       true,
+					IsActive:         true,
+				})
+				return p
+			}
+
+			pRomaKelapa := addProduct("Roma Kelapa", 12000)
+			pRomaGandum := addProduct("Roma Gandum", 15000)
+			pBiskuitRoma := addProduct("Biskuit Roma", 9000)
+			_ = addProduct("Prorata", 8000)
+			pSabunRose := addProduct("Sabun Rose", 5000)
+
+			// Fixture untuk pengujian escape karakter wildcard dan backslash.
+			pPersen := addProduct("Diskon 100% Asli", 10000)
+			_ = addProduct("Diskon 1000 Asli", 10000)
+			pUnderscore := addProduct("Kode A_B", 10000)
+			_ = addProduct("Kode AXB", 10000)
+			pBackslash := addProduct(`Slash A\B`, 10000)
+			_ = addProduct("Slash AB", 10000)
+
+			r := SetupRouter()
+
+			wantRelevansi := []expectedProduct{
+				{ID: pRomaGandum.ID, Name: pRomaGandum.Name},
+				{ID: pRomaKelapa.ID, Name: pRomaKelapa.Name},
+				{ID: pBiskuitRoma.ID, Name: pBiskuitRoma.Name},
+				{ID: pSabunRose.ID, Name: pSabunRose.Name},
+			}
+
+			// Default q=Ro memakai urutan relevansi dan tidak peka huruf besar-kecil.
+			respRo := fetchPublicProducts(t, r, "/api/public/products?q=Ro")
+			if respRo.Total != int64(len(wantRelevansi)) {
+				t.Fatalf("q=Ro: total = %d, ingin %d", respRo.Total, len(wantRelevansi))
+			}
+			assertProductList(t, "q=Ro default relevansi", respRo.Items, wantRelevansi)
+
+			// q=ro huruf kecil menghasilkan urutan yang sama.
+			respLower := fetchPublicProducts(t, r, "/api/public/products?q=ro")
+			if respLower.Total != int64(len(wantRelevansi)) {
+				t.Fatalf("q=ro: total = %d, ingin %d", respLower.Total, len(wantRelevansi))
+			}
+			assertProductList(t, "q=ro huruf kecil", respLower.Items, wantRelevansi)
+
+			// urut=relevansi eksplisit tetap menghasilkan urutan relevansi.
+			respExplRelevansi := fetchPublicProducts(t, r, "/api/public/products?q=Ro&urut=relevansi")
+			if respExplRelevansi.Total != int64(len(wantRelevansi)) {
+				t.Fatalf("q=Ro&urut=relevansi: total = %d, ingin %d", respExplRelevansi.Total, len(wantRelevansi))
+			}
+			assertProductList(t, "q=Ro urut=relevansi", respExplRelevansi.Items, wantRelevansi)
+
+			// urut eksplisit (termurah) mengalahkan default relevansi.
+			wantTermurah := []expectedProduct{
+				{ID: pSabunRose.ID, Name: pSabunRose.Name},
+				{ID: pBiskuitRoma.ID, Name: pBiskuitRoma.Name},
+				{ID: pRomaKelapa.ID, Name: pRomaKelapa.Name},
+				{ID: pRomaGandum.ID, Name: pRomaGandum.Name},
+			}
+			respTermurah := fetchPublicProducts(t, r, "/api/public/products?q=Ro&urut=termurah")
+			if respTermurah.Total != int64(len(wantTermurah)) {
+				t.Fatalf("q=Ro&urut=termurah: total = %d, ingin %d", respTermurah.Total, len(wantTermurah))
+			}
+			assertProductList(t, "q=Ro urut=termurah", respTermurah.Items, wantTermurah)
+
+			// Escape karakter %, _, dan \.
+			wildcardCases := []struct {
+				label string
+				q     string
+				want  []expectedProduct
+			}{
+				{
+					label: "wildcard persen",
+					q:     "100%",
+					want:  []expectedProduct{{ID: pPersen.ID, Name: pPersen.Name}},
+				},
+				{
+					label: "wildcard underscore",
+					q:     "A_B",
+					want:  []expectedProduct{{ID: pUnderscore.ID, Name: pUnderscore.Name}},
+				},
+				{
+					label: "karakter backslash",
+					q:     `A\B`,
+					want:  []expectedProduct{{ID: pBackslash.ID, Name: pBackslash.Name}},
+				},
+			}
+			for _, tc := range wildcardCases {
+				path := "/api/public/products?q=" + url.QueryEscape(tc.q)
+				resp := fetchPublicProducts(t, r, path)
+				if resp.Total != int64(len(tc.want)) {
+					t.Fatalf("%s (q=%q): total = %d, ingin %d; dikembalikan = %s",
+						tc.label, tc.q, resp.Total, len(tc.want), formatProductDTOs(resp.Items))
+				}
+				assertProductList(t, tc.label, resp.Items, tc.want)
 			}
 		})
 	})

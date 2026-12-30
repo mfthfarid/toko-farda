@@ -1,9 +1,10 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PackageSearch, Search } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { PackageSearch } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchCategories, fetchProducts } from '../api/catalog';
 import { ApiError } from '../api/client';
+import { useSetCatalogSearchSnapshot } from '../components/layout/useCatalogSearch';
 import { Pagination } from '../components/Pagination';
 import { ProductCard } from '../components/ProductCard';
 import { Badge } from '../components/ui/Badge';
@@ -73,12 +74,7 @@ export default function CatalogPage() {
   const q = searchParams.get('q') ?? '';
   const urut = parseSort(searchParams.get('urut'));
   const hal = parsePageParam(searchParams.get('hal'));
-
-  const [searchInput, setSearchInput] = useState(q);
-
-  useEffect(() => {
-    setSearchInput(q);
-  }, [q]);
+  const setCatalogSnapshot = useSetCatalogSearchSnapshot();
 
   useEffect(() => {
     document.title = 'Katalog Produk — Toko Farda';
@@ -91,21 +87,27 @@ export default function CatalogPage() {
 
   const productsQuery = useQuery({
     queryKey: ['catalog-products', { hal, perHal: PAGE_SIZE, kategori, q, urut }],
-    queryFn: () =>
-      fetchProducts({
-        hal,
-        perHal: PAGE_SIZE,
-        kategori: kategori || undefined,
-        q: q || undefined,
-        urut,
-      }),
+    queryFn: ({ signal }) =>
+      fetchProducts(
+        {
+          hal,
+          perHal: PAGE_SIZE,
+          kategori: kategori || undefined,
+          q: q || undefined,
+          urut,
+        },
+        { signal },
+      ),
     placeholderData: keepPreviousData,
   });
 
   const categories = (categoriesQuery.data?.items ?? []).filter(
     (cat) => cat.jumlahProduk > 0,
   );
-  const items = productsQuery.data?.items ?? [];
+  const items = useMemo(
+    () => productsQuery.data?.items ?? [],
+    [productsQuery.data?.items],
+  );
   const total = productsQuery.data?.total ?? 0;
   const totalPages = countTotalPages(total, PAGE_SIZE);
   const isMockData = Boolean(
@@ -186,17 +188,45 @@ export default function CatalogPage() {
     });
   };
 
+  const { refetch: refetchProducts } = productsQuery;
+
+  // Publikasikan snapshot katalog agar dropdown pencarian header dapat memakai
+  // 6 item pertama tanpa memicu permintaan ganda.
+  useEffect(() => {
+    setCatalogSnapshot({
+      query: q,
+      items: items.slice(0, 6),
+      total,
+      isLoading: productsQuery.isLoading,
+      isFetching: productsQuery.isFetching,
+      isError: productsQuery.isError,
+      isNetworkError:
+        productsQuery.error instanceof ApiError && productsQuery.error.isNetworkError,
+      refetch: () => {
+        void refetchProducts();
+      },
+    });
+  }, [
+    q,
+    items,
+    total,
+    productsQuery.isLoading,
+    productsQuery.isFetching,
+    productsQuery.isError,
+    productsQuery.error,
+    refetchProducts,
+    setCatalogSnapshot,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      setCatalogSnapshot(null);
+    };
+  }, [setCatalogSnapshot]);
+
   const handleSortChange = (nextUrut: ProductSort) => {
     updateParams({
       urut: nextUrut === 'terlaris' ? undefined : nextUrut,
-      hal: undefined,
-    });
-  };
-
-  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    updateParams({
-      q: searchInput.trim() || undefined,
       hal: undefined,
     });
   };
@@ -221,7 +251,6 @@ export default function CatalogPage() {
   };
 
   const handleReset = () => {
-    setSearchInput('');
     setSearchParams(new URLSearchParams());
   };
 
@@ -250,30 +279,6 @@ export default function CatalogPage() {
 
       {/* Kontrol filter mobile & tablet (< 1024px) */}
       <div className="space-y-3 lg:hidden">
-        <form onSubmit={handleSearchSubmit} className="flex gap-2">
-          <label htmlFor="catalog-search-mobile" className="sr-only">
-            Cari di katalog
-          </label>
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mute"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-            <input
-              id="catalog-search-mobile"
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Cari sembako, bumbu, camilan..."
-              className="min-h-11 w-full rounded-[10px] border border-line bg-white pl-10 pr-3.5 text-[14px] font-medium text-ink placeholder:text-mute focus:border-brand focus:outline-none focus-visible:ring-3 focus-visible:ring-brand/15"
-            />
-          </div>
-          <Button type="submit" size="md">
-            Cari
-          </Button>
-        </form>
-
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <Chip active={!kategori} onClick={() => handleCategoryChange('')}>
             Semua
