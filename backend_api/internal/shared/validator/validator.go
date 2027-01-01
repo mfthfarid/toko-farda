@@ -43,7 +43,21 @@ func messageFor(fe validator.FieldError) string {
 		return fmt.Sprintf("%s tidak boleh kurang dari %s", field, fe.Param())
 	case "numeric":
 		return fmt.Sprintf("%s harus berupa angka", field)
+	case "eqfield":
+		return fmt.Sprintf("%s tidak cocok", field)
 	default:
 		return fmt.Sprintf("%s tidak valid", field)
 	}
+}
+
+// ValidatePassword checks new password policy: at least 8 characters (runes)
+// and at most 72 bytes (bcrypt limit).
+func ValidatePassword(password string) error {
+	if len([]rune(password)) < 8 {
+		return fmt.Errorf("kata sandi minimal 8 karakter")
+	}
+	if len([]byte(password)) > 72 {
+		return fmt.Errorf("kata sandi maksimal 72 byte")
+	}
+	return nil
 }

@@ -51,7 +51,7 @@ func seedOwner() {
 		log.Fatal("Gagal hash password:", err)
 	}
 
-	owner := user.User{Name: name, Email: email, Password: string(hashed)}
+	owner := user.User{Name: name, Email: &email, Password: string(hashed), Role: user.RoleAdmin}
 	if err := config.DB.Create(&owner).Error; err != nil {
 		log.Fatal("Gagal membuat user owner:", err)
 	}

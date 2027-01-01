@@ -18,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/core/config"
+	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/core/middleware"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/category"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/product"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/publiccatalog"
@@ -25,6 +26,7 @@ import (
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/unit"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/user"
 	"github.com/shopspring/decimal"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -145,7 +147,7 @@ func TestSchemaMatchesMigrations(t *testing.T) {
 		{
 			name:    "User",
 			model:   &user.User{},
-			columns: []string{"id", "name", "email", "password", "role"},
+			columns: []string{"id", "name", "email", "phone", "password", "role"},
 		},
 		{
 			name:    "Product",
@@ -183,28 +185,14 @@ func TestRoleAuthorizationIntegration(t *testing.T) {
 	const testSecret = "secret-tes-integrasi"
 	t.Setenv("JWT_SECRET", testSecret)
 
-	adminUser := user.User{
-		Name:     "Admin Tes",
-		Email:    "admin.tes@example.com",
-		Password: "hashed-password",
-		Role:     user.RoleAdmin,
-	}
-	customerUser := user.User{
-		Name:     "Pelanggan Tes",
-		Email:    "pelanggan.tes@example.com",
-		Password: "hashed-password",
-		Role:     user.RolePelanggan,
-	}
-	if err := gormDB.Create(&adminUser).Error; err != nil {
-		t.Fatalf("gagal membuat admin tes: %v", err)
-	}
-	if err := gormDB.Create(&customerUser).Error; err != nil {
-		t.Fatalf("gagal membuat pelanggan tes: %v", err)
-	}
+	adminEmail := "admin.tes@example.com"
+	customerEmail := "pelanggan.tes@example.com"
+	adminID := mustInsertUserSQL(t, gormDB, "Admin Tes", &adminEmail, nil, "hashed-password", user.RoleAdmin)
+	customerID := mustInsertUserSQL(t, gormDB, "Pelanggan Tes", &customerEmail, nil, "hashed-password", user.RolePelanggan)
 
 	r := SetupRouter()
-	adminToken := signTestToken(t, testSecret, adminUser.ID)
-	customerToken := signTestToken(t, testSecret, customerUser.ID)
+	adminToken := signTestToken(t, testSecret, adminID)
+	customerToken := signTestToken(t, testSecret, customerID)
 	missingToken := signTestToken(t, testSecret, 999999)
 
 	t.Run("pelanggan ke rute admin ditolak 403", func(t *testing.T) {
@@ -1180,6 +1168,211 @@ func TestPublicCatalogEligibilityIntegration(t *testing.T) {
 						tc.label, tc.q, resp.Total, len(tc.want), formatProductDTOs(resp.Items))
 				}
 				assertProductList(t, tc.label, resp.Items, tc.want)
+			}
+		})
+	})
+}
+
+// mustInsertUserSQL menyisipkan pengguna tes dengan SQL mentah pada handle
+// transaksi yang sama dan memverifikasi nilai role hasil penyimpanan lewat SELECT.
+func mustInsertUserSQL(t *testing.T, db *gorm.DB, name string, email, phone *string, password, role string) uint {
+	t.Helper()
+	var emailVal, phoneVal any
+	if email != nil {
+		emailVal = *email
+	}
+	if phone != nil {
+		phoneVal = *phone
+	}
+	res := fixtureDB(db).Exec(
+		`INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?)`,
+		name, emailVal, phoneVal, password, role,
+	)
+	if res.Error != nil {
+		t.Fatalf("gagal menyisipkan user tes %q: %v", name, res.Error)
+	}
+	if res.RowsAffected != 1 {
+		t.Fatalf("insert user tes %q menulis %d baris, diharapkan 1", name, res.RowsAffected)
+	}
+
+	var id uint
+	var storedRole string
+	if err := fixtureDB(db).Raw("SELECT id, role FROM users WHERE id = LAST_INSERT_ID()").Row().Scan(&id, &storedRole); err != nil {
+		t.Fatalf("gagal memverifikasi user tes %q: %v", name, err)
+	}
+	if id == 0 || storedRole != role {
+		t.Fatalf("user tes %q tersimpan id=%d role=%q, diharapkan role=%q", name, id, storedRole, role)
+	}
+	return id
+}
+
+func TestAuthB3Integration(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	gormDB, sqlDB, _ := openTestMySQL(t)
+	resetAndRunMigrations(t, sqlDB)
+
+	const testSecret = "secret-tes-auth-b3"
+	t.Setenv("JWT_SECRET", testSecret)
+	t.Setenv("COOKIE_SECURE", "true")
+	t.Setenv("COOKIE_MAX_AGE_SECONDS", "604800")
+
+	postJSON := func(r http.Handler, path, body string, headers map[string]string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Host = "tokofarda.local"
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		for _, ck := range cookies {
+			req.AddCookie(ck)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	putJSON := func(r http.Handler, path, body string, headers map[string]string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, path, strings.NewReader(body))
+		req.Host = "tokofarda.local"
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		for _, ck := range cookies {
+			req.AddCookie(ck)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	t.Run("register mengabaikan role admin, menyetel cookie web, dan menolak akses admin", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			r := SetupRouter()
+			w := postJSON(r, "/auth/register",
+				`{"name":"Budi Pembeli","phone":"+62 812-3456-7890","password":"PasswordKuat1","confirm_password":"PasswordKuat1","role":"admin"}`,
+				map[string]string{"X-Client-Type": "web"},
+			)
+			if w.Code != http.StatusCreated {
+				t.Fatalf("status = %d, ingin 201; body=%s", w.Code, w.Body.String())
+			}
+
+			var body map[string]any
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+				t.Fatalf("gagal parse JSON: %v", err)
+			}
+			if _, hasToken := body["token"]; hasToken {
+				t.Fatal("mode cookie tidak boleh mengembalikan token di body")
+			}
+
+			var sess, csrf *http.Cookie
+			for _, ck := range w.Result().Cookies() {
+				switch ck.Name {
+				case middleware.SessionCookieName:
+					sess = ck
+				case middleware.CSRFCookieName:
+					csrf = ck
+				}
+			}
+			if sess == nil || !sess.HttpOnly || !sess.Secure || sess.SameSite != http.SameSiteLaxMode {
+				t.Fatalf("atribut farda_session tidak valid: %+v", sess)
+			}
+			if csrf == nil || csrf.HttpOnly || !csrf.Secure || csrf.SameSite != http.SameSiteLaxMode {
+				t.Fatalf("atribut farda_csrf tidak valid: %+v", csrf)
+			}
+
+			var storedRole string
+			var storedEmail sql.NullString
+			if err := db.Raw("SELECT role, email FROM users WHERE phone = ?", "081234567890").Row().Scan(&storedRole, &storedEmail); err != nil {
+				t.Fatalf("gagal membaca user hasil register: %v", err)
+			}
+			if storedRole != user.RolePelanggan {
+				t.Fatalf("role = %q, ingin %q", storedRole, user.RolePelanggan)
+			}
+			if storedEmail.Valid {
+				t.Fatalf("email seharusnya NULL, dapat %q", storedEmail.String)
+			}
+
+			// Cookie pelanggan harus ditolak 403 di rute admin.
+			adminReq := httptest.NewRequest(http.MethodGet, "/api/transactions", nil)
+			adminReq.AddCookie(sess)
+			adminW := httptest.NewRecorder()
+			r.ServeHTTP(adminW, adminReq)
+			if adminW.Code != http.StatusForbidden {
+				t.Fatalf("akses pelanggan ke /api/transactions = %d, ingin 403", adminW.Code)
+			}
+
+			// Duplikat nomor dengan format berbeda harus 409.
+			dupW := postJSON(r, "/auth/register",
+				`{"name":"Duplikat","phone":"081234567890","password":"PasswordKuat1","confirm_password":"PasswordKuat1"}`,
+				map[string]string{"X-Client-Type": "web"},
+			)
+			if dupW.Code != http.StatusConflict {
+				t.Fatalf("register duplikat status = %d, ingin 409; body=%s", dupW.Code, dupW.Body.String())
+			}
+
+			// Mutasi cookie tanpa CSRF ditolak 403, dengan Origin + CSRF diterima 200.
+			noCSRF := putJSON(r, "/api/users/me", `{"name":"Budi Baru"}`, map[string]string{"Origin": "https://tokofarda.local"}, sess, csrf)
+			if noCSRF.Code != http.StatusForbidden {
+				t.Fatalf("PUT /api/users/me tanpa CSRF = %d, ingin 403", noCSRF.Code)
+			}
+			withCSRF := putJSON(r, "/api/users/me", `{"name":"Budi Baru"}`, map[string]string{
+				"Origin":                     "https://tokofarda.local",
+				middleware.CSRFHeaderName:    csrf.Value,
+			}, sess, csrf)
+			if withCSRF.Code != http.StatusOK {
+				t.Fatalf("PUT /api/users/me dengan CSRF = %d, ingin 200; body=%s", withCSRF.Code, withCSRF.Body.String())
+			}
+		})
+	})
+
+	t.Run("login email kontrak mobile_app dan login nomor WhatsApp mode web", func(t *testing.T) {
+		withIsolatedCatalogSubtest(t, gormDB, func(t *testing.T, db *gorm.DB) {
+			hash, err := bcrypt.GenerateFromPassword([]byte("Rahasia123"), bcrypt.MinCost)
+			if err != nil {
+				t.Fatalf("gagal hash password tes: %v", err)
+			}
+			adminEmail := "admin.b3@example.com"
+			mustInsertUserSQL(t, db, "Admin B3", &adminEmail, nil, string(hash), user.RoleAdmin)
+
+			custPhone := "081398765432"
+			mustInsertUserSQL(t, db, "Pelanggan WA", nil, &custPhone, string(hash), user.RolePelanggan)
+
+			r := SetupRouter()
+
+			// Kontrak lama mobile_app: {email, password} -> 200 {token}.
+			mobW := postJSON(r, "/auth/login", `{"email":"admin.b3@example.com","password":"Rahasia123"}`, nil)
+			if mobW.Code != http.StatusOK {
+				t.Fatalf("login mobile = %d, ingin 200; body=%s", mobW.Code, mobW.Body.String())
+			}
+			var mobBody map[string]any
+			if err := json.Unmarshal(mobW.Body.Bytes(), &mobBody); err != nil {
+				t.Fatalf("gagal parse JSON login mobile: %v", err)
+			}
+			mobToken, ok := mobBody["token"].(string)
+			if !ok || mobToken == "" {
+				t.Fatalf("login mobile harus mengembalikan token, dapat %+v", mobBody)
+			}
+
+			// Bearer mobile di mutasi /api/users/me tidak butuh CSRF.
+			mobPut := putJSON(r, "/api/users/me", `{"name":"Admin B3 Baru"}`, map[string]string{"Authorization": "Bearer " + mobToken})
+			if mobPut.Code != http.StatusOK {
+				t.Fatalf("PUT /api/users/me bearer = %d, ingin 200; body=%s", mobPut.Code, mobPut.Body.String())
+			}
+
+			// Login pelanggan pakai nomor WhatsApp (+62) mode web.
+			waW := postJSON(r, "/auth/login", `{"identifier":"+6281398765432","password":"Rahasia123"}`, map[string]string{"X-Client-Type": "web"})
+			if waW.Code != http.StatusOK {
+				t.Fatalf("login WA web = %d, ingin 200; body=%s", waW.Code, waW.Body.String())
+			}
+			var hasSession bool
+			for _, ck := range waW.Result().Cookies() {
+				if ck.Name == middleware.SessionCookieName && ck.HttpOnly {
+					hasSession = true
+				}
+			}
+			if !hasSession {
+				t.Fatal("login WA mode web harus menyetel cookie farda_session HttpOnly")
 			}
 		})
 	})
