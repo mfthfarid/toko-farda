@@ -230,6 +230,7 @@ function CartItemRow({
 export default function CartPage() {
   const {
     items,
+    storedLineCount,
     itemCount,
     totals,
     isLoading,
@@ -284,7 +285,7 @@ export default function CartPage() {
     return () => window.cancelAnimationFrame(rafId);
   }, [items, setItemQty]);
 
-  if (itemCount === 0) {
+  if (storedLineCount === 0) {
     return (
       <div className="space-y-4">
         <h1 className="text-[20px] font-extrabold text-ink sm:text-[22px]">

@@ -59,10 +59,6 @@ func TestRouterDefaultDeny(t *testing.T) {
 
 	checkedProtectedRoutes := 0
 	for _, route := range r.Routes() {
-		if route.Path == "/auth/register" {
-			t.Fatalf("rute /auth/register tidak boleh aktif sebelum B3")
-		}
-
 		if !strings.HasPrefix(route.Path, "/api") {
 			continue
 		}

@@ -8,6 +8,7 @@ import (
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/core/config"
 	"github.com/mfthfarid/TokoPrediksi/backend_api/internal/features/product"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var ErrNotFound = errors.New("produk tidak ditemukan")
@@ -179,9 +180,7 @@ func (r *gormRepository) ListProducts(q ProductListQuery) ([]product.Product, in
 		listDB = listDB.Order("p.id DESC")
 	case SortRelevansi:
 		if startsWith, _, ok := buildWordPrefixLikePatterns(q.Query); ok {
-			listDB = listDB.Order(
-				gorm.Expr("CASE WHEN LOWER(p.name) LIKE ? ESCAPE '\\\\' THEN 0 ELSE 1 END ASC, p.name ASC, p.id ASC", startsWith),
-			)
+			listDB = applyRelevanceOrder(listDB, startsWith)
 			break
 		}
 		listDB = applyTerlarisOrder(listDB)
@@ -198,6 +197,16 @@ func (r *gormRepository) ListProducts(q ProductListQuery) ([]product.Product, in
 		return nil, 0, err
 	}
 	return products, total, nil
+}
+
+func applyRelevanceOrder(db *gorm.DB, startsWith string) *gorm.DB {
+	return db.Clauses(clause.OrderBy{
+		Expression: clause.Expr{
+			SQL:                "CASE WHEN LOWER(p.name) LIKE ? ESCAPE '\\\\' THEN 0 ELSE 1 END ASC, p.name ASC, p.id ASC",
+			Vars:               []interface{}{startsWith},
+			WithoutParentheses: true,
+		},
+	})
 }
 
 func applyTerlarisOrder(db *gorm.DB) *gorm.DB {

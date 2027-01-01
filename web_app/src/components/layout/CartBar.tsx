@@ -10,7 +10,7 @@ import { formatRupiah } from '../../utils/currency';
  * di alur masuk/checkout, di /keranjang, dan di halaman detail produk.
  */
 export function CartBar() {
-  const { itemCount, totals, isLoading } = useCartDetails();
+  const { storedLineCount, itemCount, totals, isLoading } = useCartDetails();
   const [isBumping, setIsBumping] = useState(false);
   const prevCountRef = useRef(itemCount);
   const prevSubtotalRef = useRef(totals.subtotal);
@@ -22,7 +22,7 @@ export function CartBar() {
     prevCountRef.current = itemCount;
     prevSubtotalRef.current = totals.subtotal;
 
-    if (!changed || itemCount === 0) return;
+    if (!changed || storedLineCount === 0) return;
 
     const rafId = window.requestAnimationFrame(() => setIsBumping(true));
     const timerId = window.setTimeout(() => setIsBumping(false), 220);
@@ -30,9 +30,9 @@ export function CartBar() {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timerId);
     };
-  }, [itemCount, totals.subtotal]);
+  }, [storedLineCount, itemCount, totals.subtotal]);
 
-  if (itemCount === 0) {
+  if (storedLineCount === 0) {
     return null;
   }
 

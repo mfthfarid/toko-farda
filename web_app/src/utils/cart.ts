@@ -187,3 +187,22 @@ export function toPricedCartLines(
   }
   return priced;
 }
+
+/**
+ * Satu sumber hitungan "N barang" untuk Header, CartBar, dan OrderSummary:
+ * - Selama masih ada item yang belum selesai dimuat, pakai jumlah baris tersimpan.
+ * - Setelah termuat, hitung hanya baris yang ikut dalam subtotal (tidak termasuk
+ *   item tidak tersedia, habis, atau gagal dimuat).
+ */
+export function countCartItems(
+  items: ReadonlyArray<ResolvedCartItem>,
+  storedLineCount: number,
+): number {
+  if (items.length === 0) return storedLineCount;
+  if (items.some((item) => item.status === 'loading')) {
+    return storedLineCount;
+  }
+  return items.filter(
+    (item) => item.unit !== undefined && item.effectiveQty > 0,
+  ).length;
+}

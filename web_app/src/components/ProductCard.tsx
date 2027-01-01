@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Product } from '../types/api';
 import { cldSrcSet, cldUrl } from '../utils/cloudinary';
+import { formatStokText } from '../utils/stock';
 import { DEFAULT_MAX_VISIBLE_UNITS, pickVisibleUnits } from '../utils/units';
 import { PriceText } from './PriceText';
 import { QuantityStepper } from './QuantityStepper';
@@ -69,10 +70,25 @@ export function ProductCard({
   const allOutOfStock = product.satuan.every((u) => u.stok <= 0);
   const currentStock = activeUnit?.stok ?? 0;
   const isOutOfStock = allOutOfStock || currentStock <= 0;
-  const isLowStock = !isOutOfStock && Boolean(activeUnit?.menipis);
+  const isUnitOutOfStock = currentStock <= 0;
+  const isLowStock = !isUnitOutOfStock && Boolean(activeUnit?.menipis);
   const currentQuantity = activeUnit
     ? (getQuantity ? getQuantity(activeUnit.id) : (quantity ?? 0))
     : 0;
+  const stockLineEl = (
+    <p
+      className={[
+        'min-h-4 text-[12px] leading-4 tabular-nums',
+        isUnitOutOfStock
+          ? 'font-bold text-danger'
+          : isLowStock
+            ? 'font-bold text-accent-ink'
+            : 'font-medium text-mute',
+      ].join(' ')}
+    >
+      {activeUnit ? formatStokText(activeUnit.stok) : ''}
+    </p>
+  );
 
   const handleSelectUnit = (unitId: string) => {
     setInternalUnitId(unitId);
@@ -204,7 +220,10 @@ export function ProductCard({
           </div>
           {unitPills}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-            {priceEl}
+            <div className="space-y-0.5">
+              {priceEl}
+              {stockLineEl}
+            </div>
             {actionEl}
           </div>
         </div>
@@ -218,8 +237,11 @@ export function ProductCard({
       {stockBadge && <div>{stockBadge}</div>}
       {titleEl}
       {unitPills}
-      <div className="mt-auto flex flex-col gap-2.5 pt-1">
-        {priceEl}
+      <div className="mt-auto flex flex-col gap-2 pt-1">
+        <div className="space-y-0.5">
+          {priceEl}
+          {stockLineEl}
+        </div>
         {actionEl}
       </div>
     </article>

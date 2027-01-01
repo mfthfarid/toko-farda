@@ -4,6 +4,7 @@ import { fetchProductById } from '../api/catalog';
 import { ApiError } from '../api/client';
 import { useCartStore } from '../stores/cartStore';
 import {
+  countCartItems,
   resolveCartItem,
   toPricedCartLines,
   type ProductQueryResult,
@@ -13,7 +14,9 @@ import { hitungTotal, type TotalBreakdown } from '../utils/currency';
 
 export interface UseCartDetailsResult {
   items: ResolvedCartItem[];
-  /** Jumlah baris produk di keranjang (bukan total kuantitas). */
+  /** Jumlah baris produk tersimpan di keranjang (untuk cek kosong / tampilkan item bermasalah). */
+  storedLineCount: number;
+  /** Jumlah baris yang ikut dalam subtotal; selama memuat memakai `storedLineCount`. */
   itemCount: number;
   /** Ringkasan harga menggunakan `hitungTotal(pricedLines, 0)`. */
   totals: TotalBreakdown;
@@ -73,6 +76,11 @@ export function useCartDetails(): UseCartDetailsResult {
   );
 
   const totals = useMemo(() => hitungTotal(toPricedCartLines(items), 0), [items]);
+  const storedLineCount = lines.length;
+  const itemCount = useMemo(
+    () => countCartItems(items, storedLineCount),
+    [items, storedLineCount],
+  );
 
   const isLoading = items.some((item) => item.status === 'loading');
   const isMockData = items.some((item) => item.isMockData);
@@ -100,7 +108,8 @@ export function useCartDetails(): UseCartDetailsResult {
 
   return {
     items,
-    itemCount: lines.length,
+    storedLineCount,
+    itemCount,
     totals,
     isLoading,
     isMockData,

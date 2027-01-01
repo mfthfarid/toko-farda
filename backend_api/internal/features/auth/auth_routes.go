@@ -7,8 +7,10 @@ func RegisterRoutes(r *gin.Engine) {
 
 	g := r.Group("/auth")
 	{
-		// g.POST("/register", handler.Register) //
+		g.POST("/register", handler.Register)
 		g.POST("/login", handler.Login)
+		g.POST("/logout", handler.Logout)
+		g.GET("/csrf", handler.GetCSRF)
 		g.POST("/forgot-password", handler.ForgotPassword)
 		g.POST("/reset-password", handler.ResetPassword)
 	}

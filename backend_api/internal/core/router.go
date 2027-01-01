@@ -32,7 +32,7 @@ func SetupRouter() *gin.Engine {
 	publiccatalog.RegisterRoutes(r.Group("/api/public"))
 
 	protected := r.Group("/api")
-	protected.Use(middleware.AuthMiddleware())
+	protected.Use(middleware.AuthMiddleware(), middleware.CSRFMiddleware())
 	{
 		// Rute pengguna terautentikasi (/api/users/me*) dikecualikan dari middleware admin.
 		user.RegisterRoutes(protected.Group("/users"))
